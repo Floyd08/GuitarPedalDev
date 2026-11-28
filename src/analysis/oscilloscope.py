@@ -78,6 +78,10 @@ The spectrum analyser
 
 Either program can be started first.
 
+The measurements themselves (finding the tone, THD, aliases) are in
+spectrum.py, which must be in the same folder as this file. It is plain numpy,
+so a measurement script can import it too and get the same numbers.
+
 Requires: PySide6, numpy
 Run:      python oscilloscope.py [--host 127.0.0.1] [--port 9000] [--fps 40] [--spectrum]
 """
@@ -100,6 +104,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
                                QGroupBox, QHBoxLayout, QLabel, QMessageBox,
                                QPushButton, QSpinBox, QStackedWidget,
                                QVBoxLayout, QWidget)
+
+import spectrum                         # the measurement maths, in spectrum.py next to this file
 
 
 # ---------------------------------------------------------------------------
@@ -141,9 +147,6 @@ SIGNAL_TIMEOUT_S = 0.5
 # The spectrum analyser's choices.
 FFT_SIZES = [1024, 2048, 4096, 8192, 16384, 32768, 65536]
 AVERAGING_STEPS = [1, 2, 4, 8, 16, 32, 64]
-# The windows, and how many points either side of a tone's peak each one
-# spreads the tone over (see make_window(), and the THD measurement).
-WINDOWS = {"Hann": 2, "Blackman-Harris": 4, "Flat top": 5, "Rectangular": 1}
 
 # The response (B / A) is only meaningful as an average over several blocks, so
 # that view never averages fewer than this. And it is only trusted where the
@@ -155,20 +158,6 @@ COHERENCE_FLOOR = 0.5
 # The most blocks the analyser works through in one frame. If the window has
 # been busy and more than this have piled up, it skips to the newest.
 MAX_BLOCKS_PER_FRAME = 16
-
-# The harmonics the analyser looks for, from the 2nd up to this one. Those
-# below half the sample rate are real harmonics. Those above it can't exist in
-# the output, so wherever they would fold back to is where aliasing shows up.
-MAX_HARMONIC = 50
-
-# The measurements (level, THD, aliases, other) don't use the window chosen for
-# the display. They use their own, a Kaiser window, which keeps a tone's
-# leakage below about -150 dB everywhere outside its lobe. Every ordinary window
-# leaks more than that somewhere (Hann close to the tone, Blackman-Harris far
-# from it), and the leakage would be counted as distortion. MEASURE_SPREAD is
-# how many points either side of a tone's peak its lobe covers.
-MEASURE_KAISER_BETA = 20
-MEASURE_SPREAD = 8
 
 # The spectrogram: one column (one FFT) every 1/SPECTROGRAM_RATE seconds, and
 # SPECTROGRAM_COLUMNS of them across the screen (25.6 seconds). Each column is
@@ -222,6 +211,28 @@ def format_db(linear):
     if linear <= 0:
         return "-inf dB"
     return f"{20 * math.log10(linear):+.1f} dB"
+
+
+def format_dbc(db):
+    """A level relative to the test tone, like "-80.1 dBc"."""
+    return f"{db:.1f} dBc" if db > -140 else "< -140 dBc"
+
+
+def measurement_text(result):
+    """Turn spectrum.measure()'s numbers into the text the measurement table
+    shows, keyed like SPECTRUM_MEASUREMENTS. "--" where a value doesn't apply."""
+    thd = result["thd_percent"]
+    if result["aliases_hidden"]:
+        alias = "hidden"                # every alias lands on a real harmonic (see spectrum.harmonic_positions)
+    elif result["alias_dbc"] is None:
+        alias = "--"                    # none of the harmonics folds
+    else:
+        alias = format_dbc(result["alias_dbc"])
+    return {"freq": format_frequency(result["freq_hz"]),
+            "level": f"{result['level_db']:+.1f} dB",
+            "thd": "--" if thd is None else f"{thd:.3f} %" if thd >= 0.001 else "< 0.001 %",
+            "alias": alias,
+            "other": format_dbc(result["other_dbc"])}
 
 
 def strip_writer(painter):
@@ -679,31 +690,19 @@ class ScopeScreen(QWidget):
 # ---------------------------------------------------------------------------
 # Frequency analysis
 # ---------------------------------------------------------------------------
-def make_window(name, n):
-    """The window a block of samples is multiplied by before its FFT. A block
-    cut out of a signal starts and stops abruptly, which smears every tone
-    across the whole spectrum. A window fades the block in and out to stop
-    that. Each one trades sharpness of the peaks against how far down the
-    smearing is pushed."""
-    k = 2 * np.pi * np.arange(n) / n
-    if name == "Hann":
-        return 0.5 - 0.5 * np.cos(k)
-    if name == "Blackman-Harris":
-        return 0.35875 - 0.48829 * np.cos(k) + 0.14128 * np.cos(2 * k) - 0.01168 * np.cos(3 * k)
-    if name == "Flat top":
-        return (0.21557895 - 0.41663158 * np.cos(k) + 0.277263158 * np.cos(2 * k)
-                - 0.083578947 * np.cos(3 * k) + 0.006947368 * np.cos(4 * k))
-    return np.ones(n)                   # "Rectangular": no window at all
-
-
 class SpectrumAnalyzer:
-    """Averaged spectra of the channels, and the response between them.
+    """Averaged spectra of the live channels, and the response between them.
 
     The samples are cut into blocks of `size`, each starting half a block after
     the last. Each block is windowed and transformed (FFT), and the results are
     averaged. Every block of both channels starts at the same sample index, so
     the two spectra always describe the same moment, which is what lets them be
     divided to give the response.
+
+    This class only does the streaming: collecting blocks as they arrive,
+    averaging them, and starting again when the settings change. The
+    measurements are done by spectrum.py, on the averaged spectra it keeps in
+    self.measured.
     """
 
     def __init__(self, channels):
@@ -716,8 +715,7 @@ class SpectrumAnalyzer:
         self.hold = False               # also keep the highest level each frequency has reached
         self.min_averaging = 1          # the response needs averaging to mean anything (see response())
 
-        self.window = None              # the window for the current size and name, made when first needed
-        self.measure_window = None      # the Kaiser window for the measurements, made when first needed
+        self.window = None              # the display window for the current size and name, made when first needed
         self.reset()
 
     def configure(self, **changes):
@@ -736,7 +734,7 @@ class SpectrumAnalyzer:
         # averages below are the mean of these.
         self.blocks = deque(maxlen=max(self.averaging, self.min_averaging))
         self.power = [None] * len(self.channels)    # each channel's averaged power spectrum
-        self.measured = [None] * len(self.channels) # the same, through the measurement window (see MEASURE_KAISER_BETA)
+        self.measured = [None] * len(self.channels) # the same, through the measurement window (see spectrum.py)
         self.peak = [None] * len(self.channels)     # each channel's highest power so far (for Peak hold)
         self.cross = None               # the averaged cross-spectrum of channels A and B (for the response)
 
@@ -763,13 +761,11 @@ class SpectrumAnalyzer:
         self.position = max(self.position, end - n - (MAX_BLOCKS_PER_FRAME - 1) * hop)
 
         if self.window is None:
-            self.window = make_window(self.window_name, n)
+            self.window = spectrum.make_window(self.window_name, n)
         # Scaled so a sine wave reads its own amplitude: a sine that peaks at
         # 1.0 comes out as 1.0 (0 dB) whatever the window or block size.
         scale = 2 / self.window.sum()
-        if self.measure_window is None or len(self.measure_window) != n:
-            self.measure_window = np.kaiser(n, MEASURE_KAISER_BETA)
-        measure_scale = 2 / self.measure_window.sum()
+        measure_window = spectrum.measure_window(n)
 
         added = False
         while self.position + n <= end:
@@ -779,11 +775,12 @@ class SpectrumAnalyzer:
             for channel in live:
                 number = self.channels.index(channel)
                 _first, x = channel.read(self.position, self.position + n)
-                kaiser = np.fft.rfft(x * self.measure_window) * measure_scale
-                measured[number] = (kaiser.real ** 2 + kaiser.imag ** 2).astype(np.float32)
-                spectrum = np.fft.rfft(x * self.window) * scale
-                power = spectrum.real ** 2 + spectrum.imag ** 2
-                spectra[number] = spectrum
+                measured[number] = spectrum.block_power(x, measure_window).astype(np.float32)
+                # The display spectrum is kept as complex numbers (not just
+                # power), because the response needs them.
+                transform = np.fft.rfft(x * self.window) * scale
+                power = transform.real ** 2 + transform.imag ** 2
+                spectra[number] = transform
                 # Kept as 32-bit floats: there can be 64 of these, each up to
                 # 32769 numbers long.
                 powers[number] = power.astype(np.float32)
@@ -848,173 +845,25 @@ class SpectrumAnalyzer:
         # they came from, not of the frequency they have landed on.
         return gain, (coherence >= COHERENCE_FLOOR) & (a > max(1e-14, 1e-6 * float(a.max())))
 
-    # -- finding and measuring a tone ---------------------------------------
-    # A windowed tone doesn't land on one point of the spectrum. It is spread
-    # over a few points either side (how many depends on the window). So a
-    # tone is measured over that whole spread, its "lobe": its power is the
-    # sum of the points, and its frequency is their centre of gravity. That
-    # reads true wherever the tone falls between two points.
-    def spread(self):
-        """How many points either side of a tone's peak its lobe covers, in the
-        spectra the measurements use."""
-        return MEASURE_SPREAD
-
-    def lobe(self, power, place):
-        """The first and last point of the lobe around a place (a fractional
-        point number). Never includes point 0 (DC) or the last point."""
-        spread = self.spread()
-        centre = int(round(place))
-        return max(centre - spread, 1), min(centre + spread, len(power) - 2)
-
-    def stands_clear(self, power, k):
-        """Whether the point k is the top of a tone. A tone stands well clear of
-        the spectrum either side of it. Noise doesn't: its highest point is only
-        a little above its neighbours, and "measuring" that would give numbers
-        that mean nothing. So compare the top with the typical level just
-        outside the tone's lobe: it must be at least 15 dB clear."""
-        spread = self.spread()
-        beside = np.concatenate((power[max(k - spread - 10, 1):max(k - spread - 1, 1)],
-                                 power[k + spread + 2:k + spread + 11]))
-        return len(beside) > 0 and power[k] >= 1e-16 and power[k] >= 30 * float(np.median(beside))
-
-    def centre_of(self, power, k):
-        """The centre of gravity of the lobe around point k, as a fractional point number."""
-        first, last = self.lobe(power, k)
-        points = power[first:last + 1].astype(np.float64)
-        return float((np.arange(first, last + 1) * points).sum()) / max(float(points.sum()), 1e-300)
-
-    def find_tone(self, number, sample_rate):
-        """The strongest tone in one channel, as a fractional point number, or
-        None if the channel has no clear tone."""
-        power = self.measured[number]
-        if power is None:
-            return None
-        lowest = max(1, math.ceil(20 * self.size / sample_rate))     # ignore anything below 20 Hz (and DC)
-        k = lowest + int(np.argmax(power[lowest:len(power) - 1]))
-        if not self.stands_clear(power, k):
-            return None
-        return self.centre_of(power, k)
-
+    # -- measuring the test tone (the maths is in spectrum.py) ---------------
     def reference_tone(self, sample_rate):
-        """The test tone that harmonics and aliases are worked out from. It is
-        channel A's tone if it has one (A is the clean input), and otherwise
-        B's. Returns a fractional point number, or None."""
-        for number in range(len(self.channels)):
-            centre = self.find_tone(number, sample_rate)
-            if centre is not None:
-                return centre
-        return None
+        """The test tone that harmonics and aliases are worked out from: channel
+        A's tone if it has one (A is the clean input), and otherwise B's.
+        Returns a fractional point number, or None."""
+        return spectrum.reference_tone(self.measured, self.size, sample_rate)
 
     def harmonic_positions(self, centre):
-        """Where each harmonic of a tone (the 2nd to the MAX_HARMONIC-th) shows
-        up in the spectrum. Returns a list of dicts:
-            n       which harmonic
-            true    where it really is (a fractional point number). This can
-                    be far above the top of the spectrum
-            place   where it shows up. For a harmonic below half the sample
-                    rate that is where it really is. For one above, it is
-                    where it folds back to (aliases), as if reflected back and
-                    forth between 0 and half the sample rate
-            folded  True if it is above half the sample rate, so anything at
-                    its place is aliasing
-            hidden  True if it folds onto the tone or a real harmonic, where
-                    it can't be told apart from them. This happens when the
-                    sample rate is a whole number of times the tone's frequency.
-                    (Also if it folds onto 0 Hz or half the sample rate.)
-        Everything is in points of the spectrum (multiply by
-        sample_rate / size for Hz)."""
-        size = self.size
-        half = size / 2
-        positions = []
-        for n in range(2, MAX_HARMONIC + 1):
-            true = n * centre
-            place = true
-            if true >= half:
-                place = true % size
-                if place > half:
-                    place = size - place
-            positions.append({"n": n, "true": true, "place": place, "folded": true >= half})
-
-        # The places an alias can't be seen at: on the tone, on a real harmonic,
-        # or on 0 Hz or half the sample rate (the two ends, which the
-        # measurements leave out).
-        unseen = np.array([0.0, half, centre] + [p["place"] for p in positions if not p["folded"]])
-        spread = self.spread()
-        for p in positions:
-            p["hidden"] = p["folded"] and float(np.abs(unseen - p["place"]).min()) < spread
-        return positions
+        """Where the test tone's harmonics and aliases show up (see
+        spectrum.harmonic_positions)."""
+        return spectrum.harmonic_positions(centre, self.size)
 
     def measure(self, number, sample_rate, reference):
-        """Measure the test tone in one channel. reference is the tone's place
-        (from reference_tone()). Returns a dict of text keyed like
-        SPECTRUM_MEASUREMENTS, or None.
-
-        Every point of the spectrum is given to one of four groups, and each
-        group's power is compared with the tone's:
-            the tone        the lobe around the tone
-            harmonics       the lobes around its real harmonics       -> THD
-            aliases         the lobes where its harmonics above half
-                            the sample rate fold back to              -> Aliases
-            everything else noise, hum, and any other unwanted tones
-                            (for example from images left by poor
-                            oversampling)                             -> Other
-        """
+        """Measure the test tone in one channel, as numbers (see
+        spectrum.measure), or None."""
         power = self.measured[number]
         if power is None or reference is None:
             return None
-        bins = len(power)
-
-        # Find the tone's peak in this channel, near the reference.
-        first, last = self.lobe(power, reference)
-        k = first + int(np.argmax(power[first:last + 1]))
-        if not self.stands_clear(power, k):
-            return None
-        centre = self.centre_of(power, k)
-        positions = self.harmonic_positions(centre)
-
-        def lobes(places):
-            mask = np.zeros(bins, dtype=bool)
-            for place in places:
-                first, last = self.lobe(power, place)
-                mask[first:last + 1] = True
-            return mask
-
-        tone_mask = lobes([centre])
-        harmonic_mask = lobes([p["place"] for p in positions if not p["folded"]]) & ~tone_mask
-        alias_mask = lobes([p["place"] for p in positions if p["folded"] and not p["hidden"]]) & ~(tone_mask | harmonic_mask)
-        other_mask = ~(tone_mask | harmonic_mask | alias_mask)
-        # Not DC (an offset), nor its lobe, nor anything below 20 Hz.
-        other_mask[:max(self.spread() + 1, math.ceil(20 * self.size / sample_rate))] = False
-        other_mask[bins - 1] = False
-
-        power = power.astype(np.float64)
-        tone = float(power[tone_mask].sum())
-
-        # The sum counts the tone's power several times over (once per point
-        # it is spread across). The window's "noise bandwidth" is how many.
-        window = self.measure_window
-        bandwidth = self.size * float((window ** 2).sum()) / float(window.sum()) ** 2
-
-        def dbc(part):
-            """A power as dB relative to the tone ("dBc", dB relative to the carrier)."""
-            db = 10 * math.log10(max(part, 1e-300) / tone)
-            return f"{db:.1f} dBc" if db > -140 else "< -140 dBc"
-
-        result = {"freq": format_frequency(centre * sample_rate / self.size),
-                  "level": f"{10 * math.log10(tone / bandwidth):+.1f} dB",
-                  "thd": "--", "alias": "--", "other": dbc(float(power[other_mask].sum()))}
-
-        # THD: only means something when the input is a single sine.
-        if any(not p["folded"] for p in positions):
-            percent = 100 * math.sqrt(float(power[harmonic_mask].sum()) / tone)
-            result["thd"] = f"{percent:.3f} %" if percent >= 0.001 else "< 0.001 %"
-
-        folded = [p for p in positions if p["folded"]]
-        if folded and all(p["hidden"] for p in folded):
-            result["alias"] = "hidden"          # every alias lands on a real harmonic (see harmonic_positions)
-        elif folded:
-            result["alias"] = dbc(float(power[alias_mask].sum()))
-        return result
+        return spectrum.measure(power, self.size, sample_rate, reference)
 
 
 class Spectrogram:
@@ -1070,7 +919,7 @@ class Spectrogram:
         if key != self.key:
             self.key = key
             self.reset()
-            self.setup(analyzer.size, make_window(analyzer.window_name, analyzer.size),
+            self.setup(analyzer.size, spectrum.make_window(analyzer.window_name, analyzer.size),
                        panel.log_axis, panel.sample_rate)
 
         channel = self.channels[self.number]
@@ -1119,7 +968,7 @@ class Spectrogram:
         self.image = image.convertToFormat(QImage.Format_RGB32)
         self.image_key = key
         self.changed = False
-        return image
+        return self.image
 
     def level_at(self, column, row):
         """The level (dB) at a column (0 = oldest) and row (0 = top), or None."""
@@ -1682,7 +1531,7 @@ def muted_label(text):
 
 
 # The rows of the two measurement tables: (label, the key into the result of
-# Oscilloscope.measure() or SpectrumAnalyzer.measure())
+# Oscilloscope.measure() or measurement_text())
 SCOPE_MEASUREMENTS = [("Max", "max"), ("Min", "min"), ("Pk-Pk", "pp"), ("RMS", "rms"),
                       ("RMS dBFS", "rms_db"), ("Mean", "mean"), ("Freq", "freq")]
 SPECTRUM_MEASUREMENTS = [("Peak", "freq"), ("Level", "level"), ("THD", "thd"),
@@ -1981,7 +1830,7 @@ class Oscilloscope(QWidget):
         size.setToolTip("How many samples each analysis covers.\n"
                         "More gives finer frequency detail, but reacts more slowly.")
         size.currentIndexChanged.connect(lambda i: self.on_analysis(size=size.itemData(i)))
-        window = choice_box(list(WINDOWS))
+        window = choice_box(list(spectrum.WINDOW_NAMES))
         window.setToolTip("Hann: a good general choice.\n"
                           "Blackman-Harris: fatter peaks, but shows detail 90 dB below them (harmonics, aliasing).\n"
                           "Flat top: the most accurate peak levels.\n"
@@ -2410,6 +2259,7 @@ class Oscilloscope(QWidget):
             result = None
             if channel.enabled and self.spectrum_view:
                 result = self.analyzer.measure(number, self.sample_rate, reference)
+                result = measurement_text(result) if result else None
             elif channel.enabled:
                 result = self.measure(channel)
             for _title, key in rows:
