@@ -25,5 +25,7 @@ pedal_processor.exe
 *.dll
 build/
 build-asan/
+__pycache__/
+*.pyc
  
  
