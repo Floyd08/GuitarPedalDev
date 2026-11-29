@@ -6,6 +6,7 @@ import numpy
 import spectrum
 
 SILENCE_THRESHOLD = 1e-6        # -120 dBFS: anything quieter counts as silent
+FFT_SIZE = 8192
 PER_SIGNAL_TESTS = 2
 
 def main():
@@ -57,20 +58,21 @@ def main():
 		
 		print(f"peak dbfs = {peak_dbfs}")
 
-		power = spectrum.measured_power(data, info.frames)          # samples: a 1D array, 1.0 = full scale
-		result = spectrum.measure(power, info.frames, rate)
+		power = spectrum.measured_power(data, FFT_SIZE)          # samples: a 1D array, 1.0 = full scale
+		result = spectrum.measure(power, FFT_SIZE, rate)
 		if result is None:
-			print("no clear test tone")
-		elif result["alias_dbc"] is not None and result["alias_dbc"] > -80:
-			print(f"too much aliasing: {result['alias_dbc']:.1f} dBc")
+			print("no clear test tone (expected for noise or real guitar)")
+			continue
 
+		print(f"frequency: {result['freq_hz']} Hz")
 		print(f"THD: {result['thd_percent']}")
-		print(f"Aliases: {result['aliases_dbc']}")
+		print(f"Aliases: {result['alias_dbc']}")
 		print(f"other_dbc: {result['other_dbc']}")
 
-		if failures > 0:
-			print(f"{failures} of {PER_SIGNAL_TESTS}")
-			return 1
+		
+	if failures > 0:
+		print(f"{failures} of {PER_SIGNAL_TESTS}")
+		return 1
 
 	return 0
 
