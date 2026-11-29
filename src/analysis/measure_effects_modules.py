@@ -44,7 +44,7 @@ def main():
 		if not numpy.all(numpy.isfinite(data)):
 			nan_count = numpy.count_nonzero(numpy.isnan(data))
 			inf_count = numpy.count_nonzero(numpy.isinf(data))
-			print(f"Wav file contains {nan_count} NaN and {inf_count} infinite samples")
+			print(f"FAIL {file.name} contains: {nan_count} NaN and {inf_count} infinite samples", file=sys.stderr)
 			failures += 1
 			continue
 
@@ -71,8 +71,10 @@ def main():
 
 		
 	if failures > 0:
-		print(f"{failures} of {PER_SIGNAL_TESTS}")
+		print(f"{failures} of {len(files)} files failed", file=sys.stderr)
 		return 1
+
+	print(f"all {len(files)} files PASSED")
 
 	return 0
 
