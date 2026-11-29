@@ -24,9 +24,21 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(unity)
 
+FetchContent_Declare(
+	dr_libs
+	GIT_REPOSITORY https://github.com/mackron/dr_libs.git
+	GIT_TAG 35b5c392cc15456736c440a68dbe073178bbffe0			# v0.14.6	checked last on: 2026-11-29
+)
+FetchContent_MakeAvailable(dr_libs)
+
+
 enable_testing()
 
 # --- libraries
+add_library(dr_wav STATIC)
+target_sources(dr_wav PRIVATE src/util/dr_wav_impl.c)
+target_include_directories(dr_wav PUBLIC ${dr_libs_SOURCE_DIR})
+
 add_library(dsp_lib STATIC)
 target_sources(dsp_lib PRIVATE extensions/BiquadFilter/Biquad.c extensions/BiquadFilter/one_pole.c src/util/dsp_tools.c src/util/test_signals.c)
 target_include_directories(dsp_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/extensions/BiquadFilter ${CMAKE_CURRENT_SOURCE_DIR}/src/util)
@@ -40,6 +52,11 @@ target_sources(fx_core PRIVATE src/fx_chain.c src/effects_engine.c src/amp_model
 target_include_directories(fx_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/effects)
 target_link_libraries(fx_core PUBLIC dsp_lib)
 target_compile_options(fx_core PRIVATE -Wall -Wextra)
+
+add_executable(render)
+target_sources(render PRIVATE src/analysis/render_effect_test.c)
+target_link_libraries(render PRIVATE dr_wav)          				# add fx_core here soon
+target_compile_options(render PRIVATE -Wall -Wextra)
 
 # --- Testing
 add_executable(test_dsp_tools)
@@ -55,6 +72,8 @@ target_compile_options(test_amp_model PRIVATE -Wall -Wextra)
 
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
+add_test(NAME render_passthrough COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
+				${CMAKE_CURRENT_BINARY_DIR}/passthrough.wav)
 
 
 # --- Windows host machine: PA + ASIO + Winsock ---

@@ -18,4 +18,4 @@ script_dir = Path(__file__).resolve().parent
 filename = f"test_whitenoise_{LEVEL_DBFS}dBFS_32bit.wav"
 output_path = script_dir / filename
 
-sf.write(filename, signal, SAMPLE_RATE, subtype="PCM_32")
+sf.write(filename, signal, SAMPLE_RATE, subtype="FLOAT")
