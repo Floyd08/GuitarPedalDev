@@ -1,0 +1,6 @@
+d965752
+
+
+docker tag guitar_pedal_dev-toolchain:dev ghcr.io/floyd08/guitar_pedal_dev-toolchain:d965752
+
+docker push ghcr.io/floyd08/guitar_pedal_dev-toolchain:d965752
