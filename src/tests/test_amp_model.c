@@ -4,8 +4,10 @@
 #include "effects_engine.h"
 #include "amp_model.h"
 
-void setUp(void) {}				// runs before each test
-void tearDown(void) {}			// runs after each test
+static tone_stack t_s;
+
+void setUp(void) {}										// runs before each test
+void tearDown(void) { tone_stack_free(&t_s); }			// runs after each test
 
 // tone stack tests
 void test_ts_all_bands();
@@ -30,7 +32,6 @@ void test_ts_all_bands() {
 	float expected = 0.0f;
 	float b_actual = -1, m_actual = -1, t_actual = -1;
 
-	tone_stack t_s;
 	tone_stack_init(&t_s, sample_rate);
 
 	op_update(t_s.bass_lsf, OP_LOWSHELF,  b_freq, 0, sample_rate);

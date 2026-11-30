@@ -184,7 +184,7 @@ int main(void) {
     compressor_engine c_engine;
     compressor_init(&c_engine, SAMPLE_RATE);
     gain_engine g_engine;
-    build_fav_distort_1(&g_engine, up_sampling_factor, SAMPLE_RATE, FRAMES_PER_BUFFER);
+    build_fav_distort_1(&g_engine, SAMPLE_RATE, FRAMES_PER_BUFFER);
     // stage_testing(&g_engine, SAMPLE_RATE, FRAMES_PER_BUFFER);
     EQ_engine eq_engine;
     EQ_init(&eq_engine, SAMPLE_RATE);

@@ -4,6 +4,7 @@
 #include "control_def.h"
 
 typedef void (*prcs_function)(effects_engine*, float* , float*, int);
+typedef void (*free_func)(effects_engine*);
 
 struct effects_engine {
 
@@ -12,6 +13,9 @@ struct effects_engine {
 	int num_controls;
 	const char* colour;
 
+	int bypass;
+	prcs_function prcs;
+	free_func freedom;
 };
 
 // A wrapper struct, so effects modules can return their own control defs

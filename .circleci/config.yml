@@ -22,8 +22,66 @@ jobs:
             ctest --test-dir build --output-on-failure --output-junit ~/test-results/ctest.xml
       - store_test_results:
           path: ~/test-results
+  
+  sanitize-build-and-test:
+    docker:
+      - image: cimg/base:2026.11-26.04
+    environment:
+      ASAN_OPTIONS: detect_leaks=1
+    steps:
+      - checkout
+      - run:
+          name: Install CMake
+          command: sudo apt-get update && sudo apt-get install -y cmake
+      - run:
+          name: Configure
+          command: cmake -S . -B build-asan -DENABLE_SANITIZERS=ON
+      - run:
+          name: Build
+          command: cmake --build build-asan
+      - run:
+          name: Test
+          command: |
+            mkdir -p ~/test-results
+            ctest --test-dir build-asan --output-on-failure --output-junit ~/test-results/ctest.xml
+      - store_test_results:
+          path: ~/test-results
+  measure:
+    docker:
+      - image: cimg/python:3.13
+    steps:
+      - checkout
+      - run:
+          name: Install CMake
+          command: sudo apt-get update && sudo apt-get install -y cmake
+      - run:
+          name: Build the renderer
+          command: |
+            cmake -S . -B build
+            cmake --build build --target render
+      - run:
+          name: Install Python dependencies
+          command: pip install -r requirements.txt
+      - run:
+          name: Render test signals through the effect
+          command: |
+            effect=distortion
+            mkdir -p renders/$effect
+            for f in src/analysis/test_signals/*.wav; do
+              echo "rendering $(basename "$f") through $effect"
+              ./build/render "$f" renders/$effect/"$(basename "$f")" $effect
+            done
+      - run:
+          name: Measure rendered audio
+          command: python src/analysis/measure_effects_modules.py renders src/analysis/test_signals
+      - store_artifacts:
+          path: renders
+          destination: renders
 
 workflows:
   ci:
     jobs:
       - build-and-test
+      - measure:
+          requires:
+          - build-and-test

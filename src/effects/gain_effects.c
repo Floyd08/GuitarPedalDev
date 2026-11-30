@@ -25,6 +25,8 @@ void gain_init(gain_engine* g_engine, /*gain_stage** g_stages,*/ int num_stages,
 	base.controls = distortion_controls;
 	base.num_controls = DIST_NUM_CONTROLS;
 	base.colour = "#800000";
+	base.prcs = process_gain;
+	base.freedom = gain_free;
 	g_engine->base = base;
 	
 	g_engine->image_filter = alias_init(up_factor, sample_rate);
@@ -42,7 +44,6 @@ void gain_init(gain_engine* g_engine, /*gain_stage** g_stages,*/ int num_stages,
 	g_engine->up_factor = up_factor;
 	g_engine->buffer_size = buffer_size;
 	g_engine->oversampling_buffer = calloc( buffer_size * up_factor, sizeof(float) );
-	g_engine->bypass = OFF;
 }
 
 void general_stage_init(general_gain_stage* g_stage, biquad** pre_filters, int num_pre_filters, float rectification, float bias, float gain, float dstr_wet, distortion_effect_bysample d_effect, biquad** post_filters, int num_post_filters) {
@@ -160,7 +161,7 @@ void process_gain(effects_engine* engine, float *in_buf, float *out_buf, int buf
 
 	gain_engine* g_engine = (gain_engine*)engine;
 
-	if (g_engine->bypass == 0) {
+	if (g_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -322,9 +323,13 @@ float process_biased_stage(gain_stage* stage, gain_engine* g_engine, float sampl
 }
 
 
-void gain_free(gain_engine* g_engine) {
+void gain_free(effects_engine* engine) {
 
+	gain_engine* g_engine = (gain_engine*)engine;
+
+	bq_destroy(g_engine->image_filter);
 	bq_destroy(g_engine->alias_filter);
+	free(g_engine->oversampling_buffer);
 
 	for (int i = 0; i < g_engine->num_stages; i++) {
 		gain_stage_free(g_engine->g_stages[i]);
@@ -439,7 +444,7 @@ float set_distortion_bypass(effects_engine* engine, float bypass) {
 
 	int new_bypass = (int)bypass;
 	// g_engine->bypass = new_bypass;
-	g_engine->bypass = new_bypass;
+	g_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -555,11 +560,9 @@ void tanh_distortion_buffer(float* up_buf, int buf_size, int up_factor) {
 }
 
 // A space for stock distortion configs
-void build_fav_distort_1(gain_engine* g_engine, int up_factor, int sample_rate, int buffer_size) {
+void build_fav_distort_1(gain_engine* g_engine, int sample_rate, int buffer_size) {
 
-	if (up_factor < 1) {
-		up_factor = 1;										//force the up_factor to at least 1
-	}
+	int up_factor = 4;
 	int s_rate = sample_rate * up_factor;
 
 	gain_init(g_engine, 2, up_factor, sample_rate, buffer_size);
@@ -571,14 +574,17 @@ void build_fav_distort_1(gain_engine* g_engine, int up_factor, int sample_rate, 
     biquad* pk2 = bq_new(PEAK, 1000, 1, 2.5119, s_rate);
     biquad* lp1 = bq_new(LOWPASS, 3000, 0.7071, 0, s_rate);
     biquad* lp2 = bq_new(LOWPASS, 6000, 0.7071, 0, s_rate);
+	biquad* dc_blocker = bq_new(HIGHPASS, 20, 0.7071, 0, s_rate);
 
     //stack filters
     biquad* pre_filters1[3] = { hp1, lp1, pk1 };
 	biquad* pre_filters2[3] = { hp2, lp2, pk2 };
+	biquad* post_filters[1] = { dc_blocker };
+
 
 	// initialize gain stages in place
     distortion_stage_init(&g_engine->slots[0].distortion, pre_filters1, 3, 1.0f, tanh_distortion, NULL, 0);
-    biased_stage_init(&g_engine->slots[1].bias, pre_filters2, 3, 0.25f, 5.0f, tanh_distortion, NULL, 0);
+    biased_stage_init(&g_engine->slots[1].bias, pre_filters2, 3, 0.25f, 5.0f, tanh_distortion, post_filters, 1);
 
 }
 
@@ -722,5 +728,5 @@ void stage_testing(gain_engine* g_engine, int sample_rate, int buffer_size) {
 	gain_init(g_engine, 1, 1, sample_rate, buffer_size);
 	general_stage_init(&g_engine->slots[0].general, NULL, 0, 0, 0, plus_30dB, -1, tanh_distortion, NULL, 0);
 
-	g_engine->bypass = ON;
+	g_engine->base.bypass = ON;
 }
