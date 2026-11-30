@@ -65,14 +65,15 @@ jobs:
       - run:
           name: Render test signals through the effect
           command: |
+            effect=distortion
             mkdir -p renders
             for f in src/analysis/test_signals/*.wav; do
-              echo "rendering $(basename "$f")"
-              ./build/render "$f" renders/"$(basename "$f")" distortion
+              echo "rendering $(basename "$f")" through $effect"
+              ./build/render "$f" renders/"$(basename "$f")" $effect
             done
       - run:
           name: Measure rendered audio
-          command: python src/analysis/measure_effects_modules.py renders
+          command: python src/analysis/measure_effects_modules.py renders src/analysis/test_signals
       - store_artifacts:
           path: renders
           destination: renders
