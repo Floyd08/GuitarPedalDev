@@ -11,19 +11,25 @@ int write_results_file(const float* sample_array, const char* output_path, drwav
 float* read_test_file(const char* input_path, drwav_uint64* frames);
 
 int passthrough(const char* input_path, const char* output_path);
+int render_effect(const char* input_path, const char* output_path, const char* module_name);
+static effects_engine* create_engine(const fx_reg* entry);
+static void destroy_engine(effects_engine* engine);
+static int render_samples(effects_engine* engine, const float* samples, drwav_uint64 frames, const char* output_path);
+static int process_and_write(effects_engine* engine, float* in_buf, float* out_buf, drwav_uint64 padded_frames, drwav_uint64 frames, const char* output_path);
 
 int main(int argc, char *argv[]) {
 
 	int process_err;
 
-	if (argc != 3) {
-        fprintf(stderr, "usage: render <input.wav> <output.wav>\n");
+	if (argc != 4) {
+        fprintf(stderr, "usage: render <effect> <input.wav> <output.wav>\n");
         return 2;
     }
 	const char* input_path = argv[1];
 	const char* output_path = argv[2];
 
-	process_err = passthrough(input_path, output_path);
+	//process_err = passthrough(input_path, output_path);
+	render_effect(input_path, output_path, argv[3]);
 	if (process_err != 0) {
 		fprintf(stderr, "error: output rendering failed\n");
 		return 1;

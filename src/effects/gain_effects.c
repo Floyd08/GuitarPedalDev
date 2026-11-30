@@ -324,7 +324,9 @@ float process_biased_stage(gain_stage* stage, gain_engine* g_engine, float sampl
 }
 
 
-void gain_free(gain_engine* g_engine) {
+void gain_free(effects_engine* engine) {
+
+	gain_engine* g_engine = (gain_engine*)engine;
 
 	bq_destroy(g_engine->alias_filter);
 
@@ -441,7 +443,7 @@ float set_distortion_bypass(effects_engine* engine, float bypass) {
 
 	int new_bypass = (int)bypass;
 	// g_engine->bypass = new_bypass;
-	g_engine->bypass = new_bypass;
+	g_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -722,5 +724,5 @@ void stage_testing(gain_engine* g_engine, int sample_rate, int buffer_size) {
 	gain_init(g_engine, 1, 1, sample_rate, buffer_size);
 	general_stage_init(&g_engine->slots[0].general, NULL, 0, 0, 0, plus_30dB, -1, tanh_distortion, NULL, 0);
 
-	g_engine->bypass = ON;
+	g_engine->base.bypass = ON;
 }

@@ -72,8 +72,8 @@ target_compile_options(test_amp_model PRIVATE -Wall -Wextra)
 
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
-add_test(NAME render_passthrough COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
-				${CMAKE_CURRENT_BINARY_DIR}/passthrough.wav)
+add_test(NAME render_gain_effect COMMAND render distortion ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
+				${CMAKE_CURRENT_BINARY_DIR}/gain_effect_test.wav)
 
 
 # --- Windows host machine: PA + ASIO + Winsock ---
