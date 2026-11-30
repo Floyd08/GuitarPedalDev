@@ -153,7 +153,6 @@ struct gain_engine{
 	//int control_stages[3];				// Holds the indices of the stage a control points to
 	int up_factor;							// A multiple for upsampling. an value less than 2 will skip upsampling(and alias filtering) altogether
 	float* oversampling_buffer;				// A pointer to a larger float buffer. It's size is buffer_size * up_factor
-	int bypass;
 
 	int buffer_size;						// The size of the buffer used by the audio stream(not for oversampling)
 
@@ -178,7 +177,7 @@ void general_stage_free(gain_stage* stage);
 void clean_stage_free(gain_stage* stage);
 void distortion_stage_free(gain_stage* stage);
 void biased_stage_free(gain_stage* stage);
-void gain_free(gain_engine* d_engine);
+void gain_free(effects_engine* engine);
 
 float set_distortion_gain (effects_engine* engine, float gain);
 float set_distortion_bias (effects_engine* engine, float bias);

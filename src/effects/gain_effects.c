@@ -44,7 +44,6 @@ void gain_init(gain_engine* g_engine, /*gain_stage** g_stages,*/ int num_stages,
 	g_engine->up_factor = up_factor;
 	g_engine->buffer_size = buffer_size;
 	g_engine->oversampling_buffer = calloc( buffer_size * up_factor, sizeof(float) );
-	g_engine->base.bypass = OFF;
 }
 
 void general_stage_init(general_gain_stage* g_stage, biquad** pre_filters, int num_pre_filters, float rectification, float bias, float gain, float dstr_wet, distortion_effect_bysample d_effect, biquad** post_filters, int num_post_filters) {

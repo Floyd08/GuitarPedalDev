@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "dr_wav.h"
 #include "effect_registry.h"
 #include "fx_chain.h"
@@ -29,7 +31,10 @@ int main(int argc, char *argv[]) {
 	const char* output_path = argv[2];
 
 	//process_err = passthrough(input_path, output_path);
-	render_effect(input_path, output_path, argv[3]);
+	process_err = render_effect(input_path, output_path, argv[3]);
+	if (process_err == 2) {
+		return 2;			// effect not found
+	}
 	if (process_err != 0) {
 		fprintf(stderr, "error: output rendering failed\n");
 		return 1;
