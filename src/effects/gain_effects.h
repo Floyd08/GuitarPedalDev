@@ -205,7 +205,7 @@ float simple_asym(float gain, float signal);
 void tanh_distortion_buffer(float* up_buf, int buf_size, int up_factor);
 
 //designed distortion effects
-void build_fav_distort_1(gain_engine* d_engine, int up_factor, int sample_rate, int buffer_size);
+void build_fav_distort_1(gain_engine* d_engine, int sample_rate, int buffer_size);
 void build_octave_fuzz(gain_engine* d_engine, int sample_rate, int buffer_size);
 void build_octave_fuzz_v2(gain_engine* d_engine, int sample_rate, int buffer_size);
 void stage_testing(gain_engine* d_engine, int sample_rate, int buffer_size);

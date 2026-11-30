@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include "dr_wav.h"
+#include "effect_registry.h"
+#include "fx_chain.h"
 
 #define	SAMPLE_RATE			48000
 #define BUFFER_SIZE			128
@@ -106,4 +108,121 @@ int passthrough(const char* input_path, const char* output_path) {
 
 	return 0;
 }
+
+int render_effect(const char* input_path, const char* output_path, const char* module_name) {
+
+	drwav_uint64 frames;
+	int result = 1;
+
+	// find the effect before doing any work, so a typo fails fast
+	const fx_reg* entry = fx_registry_find(module_name);
+	if (entry == NULL) {
+
+		fprintf(stderr, "error: unknown effect '%s'. Available effects:\n", module_name);
+		for (int i = 0; i < fx_registry_count; i++) {
+			fprintf(stderr, "  %s\n", fx_registry[i].name);
+		}
+		return 2;
+	}
+
+	// open the file
+	float* sample_array = read_test_file(input_path, &frames);
+	if (sample_array == NULL) {
+		return 1;
+	}
+
+	effects_engine* engine = create_engine(entry);
+	if (engine == NULL) {
+		fprintf(stderr, "error: could not create effect '%s'\n", module_name);
+	}
+	else {
+		result = render_samples(engine, sample_array, frames, output_path);
+	}
+
+	destroy_engine(engine);
+	drwav_free(sample_array, NULL);
+
+	return result;
+}
+
+// Allocates and builds an engine from its registry entry. Returns NULL on failure
+static effects_engine* create_engine(const fx_reg* entry) {
+
+	effects_engine* engine = calloc(1, entry->size);
+	if (engine == NULL) {
+		return NULL;
+	}
+
+	entry->start_the_func(engine, SAMPLE_RATE, BUFFER_SIZE);
+	engine->bypass = ON;												// engines start switched off
+
+	return engine;
+}
+
+// Frees what the engine owns, then the engine itself.
+static void destroy_engine(effects_engine* engine) {
+
+	if (engine == NULL) {
+		return;
+	}
+	
+	if (engine->freedom != NULL) {							// NULL if init failed partway
+		engine->freedom(engine);
+	}
+	
+	free(engine);
+}
+
+// Owns the padded work buffers
+static int render_samples(effects_engine* engine, const float* samples, drwav_uint64 frames, const char* output_path) {
+
+	int result = 1;
+
+	// round up to a whole number of blocks, then calloc zeroes the padding
+	drwav_uint64 padded_frames = ((frames + BUFFER_SIZE - 1) / BUFFER_SIZE) * BUFFER_SIZE;
+	float* in_buf = calloc(padded_frames, sizeof(float));
+	float* out_buf = calloc(padded_frames, sizeof(float));
+
+	if (in_buf == NULL || out_buf == NULL) {
+
+		fprintf(stderr, "error: out of memory\n");
+	}
+	else {
+
+		memcpy(in_buf, samples, frames * sizeof(float));
+		result = process_and_write(engine, in_buf, out_buf, padded_frames, frames, output_path);
+	}
+
+	free(out_buf);											// free(NULL) does nothing, so this is safe either way
+	free(in_buf);
+
+	return result;
+}
+
+static int process_and_write(effects_engine* engine, float* in_buf, float* out_buf, drwav_uint64 padded_frames, drwav_uint64 frames, const char* output_path) {
+
+	fx_chain chain;
+	fx_chain_init(&chain);
+
+	if (fx_chain_append(&chain, engine, engine->prcs) != 0) {	// refuses a NULL process function
+
+		fprintf(stderr, "error: could not add '%s' to the chain (does its init set prcs?)\n", engine->name);
+		return 1;
+	}
+
+	// loop over the buffer length, and process the file through the effect
+	for (drwav_uint64 offset = 0; offset < padded_frames; offset += BUFFER_SIZE) {
+		process_fx_chain(&chain, in_buf + offset, out_buf + offset, BUFFER_SIZE);
+	}
+
+	// write only the real frames; the padding stays behind
+	if (write_results_file(out_buf, output_path, frames) != 0) {
+
+		fprintf(stderr, "error: write to output '%s' failed\n", output_path);
+		return 1;
+	}
+
+	return 0;
+}
+
 

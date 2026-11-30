@@ -25,6 +25,8 @@ void gain_init(gain_engine* g_engine, /*gain_stage** g_stages,*/ int num_stages,
 	base.controls = distortion_controls;
 	base.num_controls = DIST_NUM_CONTROLS;
 	base.colour = "#800000";
+	base.prcs = process_gain;
+	base.freedom = gain_free;
 	g_engine->base = base;
 	
 	g_engine->image_filter = alias_init(up_factor, sample_rate);
@@ -42,7 +44,7 @@ void gain_init(gain_engine* g_engine, /*gain_stage** g_stages,*/ int num_stages,
 	g_engine->up_factor = up_factor;
 	g_engine->buffer_size = buffer_size;
 	g_engine->oversampling_buffer = calloc( buffer_size * up_factor, sizeof(float) );
-	g_engine->bypass = OFF;
+	g_engine->base.bypass = OFF;
 }
 
 void general_stage_init(general_gain_stage* g_stage, biquad** pre_filters, int num_pre_filters, float rectification, float bias, float gain, float dstr_wet, distortion_effect_bysample d_effect, biquad** post_filters, int num_post_filters) {
@@ -160,7 +162,7 @@ void process_gain(effects_engine* engine, float *in_buf, float *out_buf, int buf
 
 	gain_engine* g_engine = (gain_engine*)engine;
 
-	if (g_engine->bypass == 0) {
+	if (g_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -555,11 +557,9 @@ void tanh_distortion_buffer(float* up_buf, int buf_size, int up_factor) {
 }
 
 // A space for stock distortion configs
-void build_fav_distort_1(gain_engine* g_engine, int up_factor, int sample_rate, int buffer_size) {
+void build_fav_distort_1(gain_engine* g_engine, int sample_rate, int buffer_size) {
 
-	if (up_factor < 1) {
-		up_factor = 1;										//force the up_factor to at least 1
-	}
+	int up_factor = 4;
 	int s_rate = sample_rate * up_factor;
 
 	gain_init(g_engine, 2, up_factor, sample_rate, buffer_size);

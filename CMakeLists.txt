@@ -46,7 +46,7 @@ target_compile_options(dsp_lib PRIVATE -Wall -Wextra)
 target_link_libraries(dsp_lib PRIVATE m)
 
 add_library(fx_core STATIC)
-target_sources(fx_core PRIVATE src/fx_chain.c src/effects_engine.c src/amp_model.c src/effects/amplitude_effects.c src/effects/bitcrush_effects.c 
+target_sources(fx_core PRIVATE src/fx_chain.c src/effects_engine.c src/effect_registry.c src/amp_model.c src/effects/amplitude_effects.c src/effects/bitcrush_effects.c 
 				src/effects/compressor_effects.c src/effects/delay_effects.c src/effects/EQ_effects.c src/effects/gain_effects.c 
 				src/effects/master_effects.c src/effects/modulation_effects.c src/effects/reverb_effects.c)
 target_include_directories(fx_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/effects)
@@ -55,7 +55,7 @@ target_compile_options(fx_core PRIVATE -Wall -Wextra)
 
 add_executable(render)
 target_sources(render PRIVATE src/analysis/render_effect_test.c)
-target_link_libraries(render PRIVATE dr_wav)          				# add fx_core here soon
+target_link_libraries(render PRIVATE dr_wav fx_core)
 target_compile_options(render PRIVATE -Wall -Wextra)
 
 # --- Testing
