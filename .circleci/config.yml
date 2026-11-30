@@ -82,6 +82,8 @@ workflows:
   ci:
     jobs:
       - build-and-test
+      - sanitize-build-and-test
       - measure:
           requires:
           - build-and-test
+          - sanitize-build-and-test

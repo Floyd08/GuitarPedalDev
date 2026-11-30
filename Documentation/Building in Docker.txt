@@ -1,0 +1,16 @@
+Building in Docker
+
+docker run --rm -it -v ${PWD}:/work guitar_pedal_dev-toolchain:dev bash
+
+cmake -S . -B build-docker
+cmake --build build-docker
+
+
+Run tests in the image
+ctest --test-dir build-docker --output-on-failure
+
+
+test the distortion effect with the renderer
+
+./build-docker/render src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav /tmp/out.wav distortion
+echo $?

@@ -54,6 +54,14 @@ void process_delay(effects_engine* engine, float* in_buf, float* out_buf, int bu
 
 }
 
+void delay_free(effects_engine* engine) {
+
+	delay_engine* dl_engine = (delay_engine*)engine;
+
+	r_buffer_free(&dl_engine->r_buf);
+	bq_destroy(dl_engine->low_pass);
+}
+
 int ms_to_samples(int time_ms, int sample_rate) {
 
 	int time_in_samples = (sample_rate / 1000) * time_ms;

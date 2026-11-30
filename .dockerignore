@@ -1,0 +1,3 @@
+# Send nothing to the builder except what the Dockerfile copies
+*
+!requirements.txt
