@@ -27,3 +27,4 @@ RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt
 
 # 6. working directory
 WORKDIR /work
+LABEL org.opencontainers.image.source=https://github.com/Floyd08/GuitarPedalDev
