@@ -25,6 +25,7 @@ pedal_processor.exe
 *.dll
 build/
 build-asan/
+build-docker/
 __pycache__/
 *.pyc
 Makefile.passthrough
@@ -33,5 +34,6 @@ Makefile_util_tests
 libportaudio.dll
 CMakeLists_util.txt
 vlc-log.txt
+Container Registry.txt
  
  
