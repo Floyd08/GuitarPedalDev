@@ -144,6 +144,7 @@ typedef struct {
 // Sub modules
 void tone_stack_init(tone_stack* tone, int sample_rate);
 float process_tone_stack(tone_stack* tone, float sample);
+void tone_stack_free(tone_stack* tone);
 void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size);
 void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer_size);
 void power_amp_init(power_amp* p_amp, int sample_rate);

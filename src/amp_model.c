@@ -45,6 +45,17 @@ float process_tone_stack(tone_stack* tone, float sample) {
 	return sample;	
 }
 
+void tone_stack_free(tone_stack* tone) {
+
+	op_destroy(tone->bass_lsf);
+	bq_destroy(tone->mid_peak);
+	op_destroy(tone->treble_hsf);
+
+	tone->bass_lsf = NULL;
+	tone->mid_peak = NULL;
+	tone->treble_hsf = NULL;
+}
+
 void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size) {
 
 	int oversample_rate = sample_rate * OVERSAMPLING_FACTOR;

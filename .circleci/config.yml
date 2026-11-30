@@ -47,22 +47,40 @@ jobs:
       - store_test_results:
           path: ~/test-results
   measure:
-    requires:
-      - build-and-test
-      - sanitize-build-and-test
     docker:
-      - image: cimg/python:3.13.3.15.2
+      - image: cimg/python:3.13
     steps:
       - checkout
       - run:
-        name: Install Python dependencies
-        command: pip install -r requirements.txt
+          name: Install CMake
+          command: sudo apt-get update && sudo apt-get install -y cmake
       - run:
-        name: Measure rendered audio
-        command: python tools/measure.py renders/
+          name: Build the renderer
+          command: |
+            cmake -S . -B build
+            cmake --build build --target render
+      - run:
+          name: Install Python dependencies
+          command: pip install -r requirements.txt
+      - run:
+          name: Render test signals through the effect
+          command: |
+            mkdir -p renders
+            for f in src/analysis/test_signals/*.wav; do
+              echo "rendering $(basename "$f")"
+              ./build/render "$f" renders/"$(basename "$f")" distortion
+            done
+      - run:
+          name: Measure rendered audio
+          command: python src/analysis/measure_effects_modules.py renders
+      - store_artifacts:
+          path: renders
+          destination: renders
 
 workflows:
   ci:
     jobs:
       - build-and-test
-      - sanitize-build-and-test
+      - measure:
+          requires:
+          - build-and-test

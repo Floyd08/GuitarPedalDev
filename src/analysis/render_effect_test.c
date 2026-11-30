@@ -24,7 +24,7 @@ int main(int argc, char *argv[]) {
 	int process_err;
 
 	if (argc != 4) {
-        fprintf(stderr, "usage: render <effect> <input.wav> <output.wav>\n");
+        fprintf(stderr, "usage: render <input.wav> <output.wav> <effect>\n");
         return 2;
     }
 	const char* input_path = argv[1];
