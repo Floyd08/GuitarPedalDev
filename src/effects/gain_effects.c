@@ -574,14 +574,17 @@ void build_fav_distort_1(gain_engine* g_engine, int sample_rate, int buffer_size
     biquad* pk2 = bq_new(PEAK, 1000, 1, 2.5119, s_rate);
     biquad* lp1 = bq_new(LOWPASS, 3000, 0.7071, 0, s_rate);
     biquad* lp2 = bq_new(LOWPASS, 6000, 0.7071, 0, s_rate);
+	biquad* dc_blocker = bq_new(HIGHPASS, 20, 0.7071, 0, s_rate);
 
     //stack filters
     biquad* pre_filters1[3] = { hp1, lp1, pk1 };
 	biquad* pre_filters2[3] = { hp2, lp2, pk2 };
+	biquad* post_filters[1] = { dc_blocker };
+
 
 	// initialize gain stages in place
     distortion_stage_init(&g_engine->slots[0].distortion, pre_filters1, 3, 1.0f, tanh_distortion, NULL, 0);
-    biased_stage_init(&g_engine->slots[1].bias, pre_filters2, 3, 0.25f, 5.0f, tanh_distortion, NULL, 0);
+    biased_stage_init(&g_engine->slots[1].bias, pre_filters2, 3, 0.25f, 5.0f, tanh_distortion, post_filters, 1);
 
 }
 
