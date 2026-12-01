@@ -108,6 +108,8 @@ jobs:
             git commit -am "Deploy test image $TAG [skip ci]"
 
             # 4. push it with the deploy key
+            mkdir -p ~/.ssh
+            echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
             GIT_SSH_COMMAND="ssh -i ~/.ssh/id_rsa_ae4d5bf199e11c27b6ddd7614174292e -o IdentitiesOnly=yes" \
               git push git@github.com:Floyd08/GuitarPedalDev.git HEAD:main
 
