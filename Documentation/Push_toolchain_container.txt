@@ -1,6 +1,10 @@
 d965752
 
+8cb1824
+
 
 docker tag guitar_pedal_dev-toolchain:dev ghcr.io/floyd08/guitar_pedal_dev-toolchain:d965752
 
 docker push ghcr.io/floyd08/guitar_pedal_dev-toolchain:d965752
+
+docker push ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824

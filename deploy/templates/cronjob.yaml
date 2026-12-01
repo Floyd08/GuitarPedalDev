@@ -1,0 +1,17 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}
+spec:                                               # the CronJob's spec: when to run
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: America/Toronto
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0                               # the Job's spec: your backoffLimit goes here
+      template:
+        spec:                                       # the pod's spec: restartPolicy and containers go here
+          restartPolicy: Never
+          containers:
+            - name : tests
+              image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
