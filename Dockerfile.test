@@ -1,0 +1,19 @@
+# ---- Stage 1: build the tests with the full toolchain
+FROM ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824 AS build
+WORKDIR /src
+# COPY what CMake needs to build the tests: CMakeLists.txt and the source folders
+COPY CMakeLists.txt .
+COPY src/ src/
+COPY extensions/ extensions/
+# RUN configure, then build only the test targets
+RUN cmake -S . -B build \
+	&& cmake --build build --target test_dsp_tools test_amp_model
+
+# ---- Stage 2: just enough to run them
+FROM ubuntu:26.04
+# COPY --from=build each test executable into this image
+WORKDIR /tests
+COPY --from=build /src/build/test_amp_model .
+COPY --from=build /src/build/test_dsp_tools .
+# CMD that runs every test, and fails if any one fails
+CMD ["/bin/sh", "-c", "./test_dsp_tools && ./test_amp_model"]

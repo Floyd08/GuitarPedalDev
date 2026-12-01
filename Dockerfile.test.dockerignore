@@ -1,0 +1,5 @@
+# Send nothing to the builder except what the Dockerfile copies
+*
+!CMakeLists.txt
+!src/
+!extensions/
