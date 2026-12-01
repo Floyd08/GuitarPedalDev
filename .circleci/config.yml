@@ -85,13 +85,31 @@ jobs:
     steps:
       - checkout
       - setup_remote_docker
+      - add_ssh_keys:
+          fingerprints:
+          - "SHA256:PBl5rNuysgwE0vNWuHiLUqdxhtIMOAH5N/QnCHdNbXk"
       - run: 
-          name: Build and publish the test image
-          command: |
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u Floyd08 --password-stdin
+          name: Build, publish, and deploy the test image
+          command: | 
             TAG=${CIRCLE_SHA1:0:7}
+
+            # 1. build and push the image
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u Floyd08 --password-stdin
             docker build -f Dockerfile.test -t ghcr.io/floyd08/guitar_pedal_dev-tests:$TAG .
             docker push ghcr.io/floyd08/guitar_pedal_dev-tests:$TAG
+
+            # 2. edit the commit tag in the file
+            sed -i -E "s/^( *tag: ).*/\1\"$TAG\"/" deploy/values.yaml
+            git diff                                                        # show the change in the log
+
+            # 3. have CircleCI commit the new version
+            git config user.name "CircleCI"
+            git config user.email "circleci@users.noreply.github.com"
+            git commit -am "Deploy test image $TAG [skip ci]"
+
+            # 4. push it with the deploy key
+            GIT_SSH_COMMAND="ssh -i ~/.ssh/id_rsa_ae4d5bf199e11c27b6ddd7614174292e -o IdentitiesOnly=yes" \
+              git push git@github.com:Floyd08/GuitarPedalDev.git HEAD:main
 
 workflows:
   ci:
