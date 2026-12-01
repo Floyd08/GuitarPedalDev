@@ -17,3 +17,4 @@ COPY --from=build /src/build/test_amp_model .
 COPY --from=build /src/build/test_dsp_tools .
 # CMD that runs every test, and fails if any one fails
 CMD ["/bin/sh", "-c", "./test_dsp_tools && ./test_amp_model"]
+LABEL org.opencontainers.image.source=https://github.com/Floyd08/GuitarPedalDev

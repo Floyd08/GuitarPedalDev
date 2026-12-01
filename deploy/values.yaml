@@ -1,0 +1,5 @@
+image:
+ repository: ghcr.io/floyd08/guitar_pedal_dev-tests
+ tag: "0e9aaa7"                   # the commit hash of the image to run
+
+schedule: "0 3 * * *"            # everyday at 03:00, Eastern time

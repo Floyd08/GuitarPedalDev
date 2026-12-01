@@ -1,0 +1,12 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: unit-tests
+spec:
+  backoffLimit: 0
+  template:
+    spec: 
+      restartPolicy: Never
+      containers: 
+        - name: tests
+          image: ghcr.io/floyd08/guitar_pedal_dev-tests:0e9aaa7

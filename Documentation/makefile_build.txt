@@ -1,0 +1,6 @@
+mingw32-make
+
+./pedal_processor
+
+python control_panel.py
+python oscilloscope.py

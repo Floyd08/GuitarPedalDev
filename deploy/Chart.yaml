@@ -1,0 +1,4 @@
+apiVersion: v2                                                            # Helm 3's chart format
+name: pedal-dev-tests
+description: Runs the GuitarPedalDev unit tests on a schedule             # Runs the GuitarPedalDev unit tests on a schedule
+version: 0.1.0
