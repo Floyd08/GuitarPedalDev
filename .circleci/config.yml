@@ -46,6 +46,7 @@ jobs:
             ctest --test-dir build-asan --output-on-failure --output-junit ~/test-results/ctest.xml
       - store_test_results:
           path: ~/test-results
+  
   measure:
     docker:
       - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
@@ -77,6 +78,20 @@ jobs:
       - store_artifacts:
           path: renders
           destination: renders
+  
+  publish-test-image:
+    docker:
+      - image: cimg/base:2026.11-26.04
+    steps:
+      - checkout
+      - setup_remote_docker
+      - run: 
+          name: Build and publish the test image
+          command: |
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u Floyd08 --password-stdin
+            TAG=${CIRCLE_SHA1:0:7}
+            docker build -f Dockerfile.test -t ghcr.io/floyd08/guitar_pedal_dev-tests:$TAG .
+            docker push ghcr.io/floyd08/guitar_pedal_dev-tests:$TAG
 
 workflows:
   ci:
@@ -87,3 +102,11 @@ workflows:
           requires:
           - build-and-test
           - sanitize-build-and-test
+      - publish-test-image:
+          requires:
+          - build-and-test
+          - sanitize-build-and-test
+          - measure
+          filters:
+            branches:
+              only: main
