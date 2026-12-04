@@ -143,7 +143,7 @@ static PaDeviceIndex find_device_by_name_and_api(const char *name_substring, int
 }
 
 int main(void) {
-	Pa_Initialize();
+	/*int pa_init =*/ Pa_Initialize();
     //printf("PA init: %d\n", pa_init);
 
 	/* Force ASIO specifically, rather than trusting the default device */

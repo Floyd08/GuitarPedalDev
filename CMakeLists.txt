@@ -53,6 +53,11 @@ target_include_directories(fx_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAK
 target_link_libraries(fx_core PUBLIC dsp_lib)
 target_compile_options(fx_core PRIVATE -Wall -Wextra)
 
+add_library(metrics STATIC)
+target_sources(metrics PRIVATE src/metrics.c)
+target_include_directories(metrics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(metrics PRIVATE -Wall -Wextra)
+
 add_executable(render)
 target_sources(render PRIVATE src/analysis/render_effect_test.c)
 target_link_libraries(render PRIVATE dr_wav fx_core)
@@ -69,11 +74,16 @@ target_sources(test_amp_model PRIVATE src/tests/test_amp_model.c)
 target_link_libraries(test_amp_model PRIVATE unity::framework fx_core)
 target_compile_options(test_amp_model PRIVATE -Wall -Wextra)
 
+add_executable(test_metrics)
+target_sources(test_metrics PRIVATE src/tests/test_metrics.c)
+target_link_libraries(test_metrics PRIVATE unity::framework metrics)
+target_compile_options(test_metrics PRIVATE -Wall -Wextra)
 
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
 add_test(NAME render_gain_effect COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
 				${CMAKE_CURRENT_BINARY_DIR}/gain_effect_test.wav distortion)
+add_test(NAME test_metrics COMMAND test_metrics)
 
 
 # --- Windows host machine: PA + ASIO + Winsock ---
@@ -96,8 +106,22 @@ if(WIN32)
 	add_executable(pedal_processor)
 	target_sources(pedal_processor PRIVATE src/pedal_processor.c src/ui/ui_listener.c src/analysis/scope_tap.c)
 	target_include_directories(pedal_processor PRIVATE src src/ui src/analysis)
-	target_link_libraries(pedal_processor PRIVATE dsp_lib fx_core portaudio ws2_32)
+	target_link_libraries(pedal_processor PRIVATE dsp_lib fx_core metrics portaudio ws2_32)
 	target_compile_options(pedal_processor PRIVATE -Wall -Wextra)
+
+	set(PY_SCRIPTS src/ui/control_panel.py src/analysis/spectrum.py src/analysis/oscilloscope.py)
+	set(PY_COPIES "")
+	foreach(script IN LISTS PY_SCRIPTS)
+		get_filename_component(name ${script} NAME)          # e.g. spectrum.py
+		set(dst "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+		add_custom_command(
+			OUTPUT  "${dst}"
+			COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/${script}" "${dst}"
+			DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
+			COMMENT "Copying ${name} to the build directory")
+		list(APPEND PY_COPIES "${dst}")
+	endforeach()
+	add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
 
 	if(MINGW)
 		#target_link_options(pedal_processor PRIVATE -static-libgcc -static-libstdc++)
