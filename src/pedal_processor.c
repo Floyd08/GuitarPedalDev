@@ -12,6 +12,7 @@
 #include "scope_tap.h"
 #include "dsp_tools.h"
 #include "test_signals.h"
+#include "metrics.h"
 #include "master_effects.h"
 #include "gain_effects.h"
 #include "EQ_effects.h"
@@ -36,15 +37,12 @@ effects_engine* e_points[MAX_CONTROLS];
 int control_index = 0;
 float input_scratch[FRAMES_PER_BUFFER];
 
-static int callback(const void *input, void *output, unsigned long frame_count,
-                     const PaStreamCallbackTimeInfo *time_info,
-                     PaStreamCallbackFlags status_flags, void *user_data) 
-{
-    //For measuring latency, see below
-    LARGE_INTEGER freq, start, end;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&start);
+//For measuring latency
+callback_metrics metrics;
+LARGE_INTEGER freq, start, end;
 
+static int callback(const void *input, void *output, unsigned long frame_count, const PaStreamCallbackTimeInfo *time_info, PaStreamCallbackFlags status_flags, void *user_data) {
+    
 	(void)time_info; (void)status_flags;
 
     // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
@@ -84,18 +82,11 @@ static int callback(const void *input, void *output, unsigned long frame_count,
     fx_chain* chain = (fx_chain*)user_data;
 
     if (in == NULL) {
-
-			//fprintf(stderr, "silence detected.\n");
-			unsigned long i = 0;
-			while (i < frame_count){
-				
-				*out++ = SILENCE;
-            	*out++ = SILENCE;
-				i++;
-			}
-			return paContinue;
+        memset(input_scratch, 0, FRAMES_PER_BUFFER * sizeof(float));
     }
-    memcpy(input_scratch, in, FRAMES_PER_BUFFER * sizeof(float) );
+    else {
+        memcpy(input_scratch, in, FRAMES_PER_BUFFER * sizeof(float) );
+    }
     
     //process the entire input buffer
     //passthrough_buffer(FRAMES_PER_BUFFER, in, out);
@@ -110,18 +101,32 @@ static int callback(const void *input, void *output, unsigned long frame_count,
     mono_to_stereo(out, FRAMES_PER_BUFFER);
 
     //Measures Latency
+    // QueryPerformanceCounter(&end);
+    // double ms = (double)(end.QuadPart - start.QuadPart) * 1000.0 / freq.QuadPart;
+    // double budget_ms = (double)frame_count / SAMPLE_RATE * 1000.0;
+    
+
+    // static int print_counter = 0;
+    // static double worst_ms = 0.0;
+    // if (ms > worst_ms) worst_ms = ms;
+
+    // if (print_counter++ % 200 == 0) {
+    //     fprintf(stderr, "callback took %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n",
+    //             ms, worst_ms, budget_ms);
+    // }
+    uint32_t clbk_us, underflows, overflows;
+
     QueryPerformanceCounter(&end);
-    double ms = (double)(end.QuadPart - start.QuadPart) * 1000.0 / freq.QuadPart;
-    double budget_ms = (double)frame_count / SAMPLE_RATE * 1000.0;
 
-    static int print_counter = 0;
-    static double worst_ms = 0.0;
-    if (ms > worst_ms) worst_ms = ms;
-
-    if (print_counter++ % 200 == 0) {
-        fprintf(stderr, "callback took %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n",
-                ms, worst_ms, budget_ms);
+    clbk_us = (uint32_t)(end.QuadPart - start.QuadPart) * 1000000 / freq.QuadPart;
+    if (status_flags & (paInputUnderflow | paOutputUnderflow)) {
+        underflows = 1;
     }
+    if (status_flags & (paInputOverflow | paOutputOverflow)) {
+        overflows = 1;
+    }
+    update_clbk_metrics(&metrics, clbk_us, underflows, overflows);
+
 	return paContinue;
 }
 
@@ -276,6 +281,10 @@ int main(void) {
     if (start_scope_sender(SAMPLE_RATE) != 0) {
         fprintf(stderr, "Could not start the scope sender\n");
     }
+
+    // used for telemetry, allong with metrics.c
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
 
     PaStream *stream;
     // fprintf(stderr, "m2_in=%d m2_out=%d in_params.device=%d out_params.device=%d\n",
