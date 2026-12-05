@@ -13,6 +13,7 @@
 #include "dsp_tools.h"
 #include "test_signals.h"
 #include "metrics.h"
+#include "metrics_reporter.h"
 #include "master_effects.h"
 #include "gain_effects.h"
 #include "EQ_effects.h"
@@ -39,11 +40,12 @@ float input_scratch[FRAMES_PER_BUFFER];
 
 //For measuring latency
 callback_metrics metrics;
-LARGE_INTEGER freq, start, end;
+LARGE_INTEGER freq;
 
 static int callback(const void *input, void *output, unsigned long frame_count, const PaStreamCallbackTimeInfo *time_info, PaStreamCallbackFlags status_flags, void *user_data) {
     
-	(void)time_info; (void)status_flags;
+    LARGE_INTEGER start, end;
+    QueryPerformanceCounter(&start);
 
     // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
     //     fprintf(stderr, "Glitch flags set! flags=0x%lx\n", (unsigned long)status_flags);
@@ -114,11 +116,11 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
     //     fprintf(stderr, "callback took %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n",
     //             ms, worst_ms, budget_ms);
     // }
-    uint32_t clbk_us, underflows, overflows;
+    uint32_t clbk_us, underflows = 0, overflows = 0;
 
     QueryPerformanceCounter(&end);
 
-    clbk_us = (uint32_t)(end.QuadPart - start.QuadPart) * 1000000 / freq.QuadPart;
+    clbk_us = (uint32_t)((end.QuadPart - start.QuadPart) * 1000000 / freq.QuadPart);
     if (status_flags & (paInputUnderflow | paOutputUnderflow)) {
         underflows = 1;
     }
@@ -271,7 +273,7 @@ int main(void) {
         smoother_init(&current_params[i], get_control(i), SMTHER_ATCK_MS, SAMPLE_RATE / FRAMES_PER_BUFFER);
     }
 
-    // Next we initialize the listener thread. This thread listens from control signals from the UI components
+    // Next we initialize the listener thread. This thread listens for control signals from the UI components
     // and update global effects parameters with atomic writes
     if (start_control_listener() != 0) {
         fprintf(stderr, "Could not start the control listener (port 9001 in use?)\n");
@@ -282,9 +284,12 @@ int main(void) {
         fprintf(stderr, "Could not start the scope sender\n");
     }
 
+    if (start_metrics_reporter(&metrics) != 0) {
+        fprintf(stderr, "Could not start telemetry thread\n");
+    }
+
     // used for telemetry, allong with metrics.c
     QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&start);
 
     PaStream *stream;
     // fprintf(stderr, "m2_in=%d m2_out=%d in_params.device=%d out_params.device=%d\n",
@@ -309,6 +314,9 @@ int main(void) {
 
     // stop the analysis tools
     stop_scope_sender();
+
+    // stop Telemetry
+    stop_metrics_reporter();
 
     Pa_StopStream(stream);
     Pa_CloseStream(stream);

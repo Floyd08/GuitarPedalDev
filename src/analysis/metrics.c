@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdatomic.h>
 #include "metrics.h"
 
 static void increment_total_clbks(callback_metrics* metrics);
@@ -5,6 +8,7 @@ static void update_aggregate_clbk_time(callback_metrics* metrics, uint32_t clbk_
 static void update_longest_clbk_time(callback_metrics* metrics, uint32_t clbk_time);
 static void update_underflows(callback_metrics* metrics, uint32_t underflows);
 static void update_overflows(callback_metrics* metrics, uint32_t overflows);
+
 
 void clbk_metrics_init(callback_metrics* metrics) {
 
@@ -111,4 +115,29 @@ void get_clbk_metrics_snapshot(const callback_metrics* metrics, callback_metrics
 void clbk_metrics_new_period(callback_metrics* metrics) {
 
 	atomic_fetch_add_explicit(&metrics->period, 1, memory_order_relaxed);
+}
+
+// helper functions
+
+// builds a StatsD formatted packet to send over UDP
+void package_telemetry(char* tele_string, uint32_t d_clbks, uint32_t d_agg_time, uint32_t longest_clbk, uint32_t d_underflows, uint32_t d_overflows) {
+
+	uint32_t avg_us;
+	size_t buf_size = MAX_LEN_TELEMETRY * sizeof(char);
+
+	if (d_clbks > 0) {
+		avg_us = d_agg_time / d_clbks;
+	}
+	else {
+		avg_us = 0;
+	}
+
+	snprintf(tele_string, buf_size, 
+		"pedal.callbacks:%u|c\n"
+		"pedal.callback.avg_us:%u|g\n"
+		"pedal.callback.longest_clbk:%u|g\n"
+		"pedal.underflows:%u|c\n"
+		"pedal.overflows:%u|c\n", 
+		d_clbks, avg_us, longest_clbk, d_underflows, d_overflows);
+
 }

@@ -4,6 +4,10 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
+#define BUDGET_US				2667
+#define BUDGET_MS				2.667
+#define MAX_LEN_TELEMETRY		200
+
 // Atomic struct, the target for the Audio streams reporting
 typedef struct {
 
@@ -36,9 +40,12 @@ typedef struct {
 } callback_metrics_snapshot;
 
 void clbk_metrics_init(callback_metrics* metrics);
+
 void update_clbk_metrics(callback_metrics* metrics, uint32_t clbk_time, uint32_t underflows, uint32_t overflows);
 void get_clbk_metrics_snapshot(const callback_metrics* metrics, callback_metrics_snapshot* out);
 void clbk_metrics_new_period(callback_metrics* metrics);	// reader only: call once after each snapshot
+
+void package_telemetry(char* tele_string, uint32_t d_clbks, uint32_t d_agg_time, uint32_t longest_clbk, uint32_t d_underflows, uint32_t d_overflows);
 
 #endif
 
