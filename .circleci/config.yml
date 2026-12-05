@@ -90,7 +90,13 @@ jobs:
           - "SHA256:PBl5rNuysgwE0vNWuHiLUqdxhtIMOAH5N/QnCHdNbXk"
       - run: 
           name: Build, publish, and deploy the test image
-          command: | 
+          command: |
+            # Skip publishing when this merge only changed deployment settings
+            if git diff --quiet HEAD~1 HEAD -- . ':!deploy/'; then
+            echo "Only deploy/ changed: nothing to publish"
+            circleci-agent step halt
+            fi
+
             TAG=${CIRCLE_SHA1:0:7}
 
             # 1. build and push the image

@@ -16,7 +16,8 @@
 #endif
 
 #define CONTROL_PORT            9001            // The UDP port number the UI will send control signals to
-#define CONTROLS_FILE    "src/ui/controls.json" // Written when the listener starts and deleted when it stops. The UI reads it to build itself.
+// #define CONTROLS_FILE    "src/ui/controls.json" // Written when the listener starts and deleted when it stops. The UI reads it to build itself.
+#define CONTROLS_FILE    	"controls.json" 	// Written when the listener starts and deleted when it stops. The UI reads it to build itself.
 #define MAX_NAME_LENGTH         15              // The longest control name that parse_message can read (it reads 15 characters)
 #define LISTEN_TIMEOUT_US       20000           // How long the listener waits for a message before checking for display values to send (20 ms)
 #define DISPLAY_RESEND_MS       1000            // Every display value is re-sent this often, in case a UDP packet was lost

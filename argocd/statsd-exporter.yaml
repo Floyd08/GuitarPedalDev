@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: statsd-exporter
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts   # where the chart is published
+    chart: prometheus-statsd-exporter                             # which chart from that address
+    targetRevision: 1.1.1                                         # which version of the chart
+    helm:
+      valuesObject:                                               # settings for the chart we grabbed above
+        service:
+          type: LoadBalancer
+        statsd:
+          udpPort: 8125                 # the port we are sending telemetry to
+          tcpPort: 0                    # we don't need tcp ports where we're going
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
