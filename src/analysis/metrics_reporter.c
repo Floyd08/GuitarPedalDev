@@ -1,15 +1,17 @@
 #include <stdio.h>
+#include <string.h>
 #include <stdatomic.h>
 #include <windows.h>
 #include "metrics_reporter.h"
 
 static DWORD WINAPI metrics_reporter_thread(LPVOID arg);
 static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst);
+static void metrics_setup_failure(void);
 
 static SOCKET g_metrics_sock = INVALID_SOCKET;
 static HANDLE g_metrics_thread = NULL;
 static struct sockaddr_in g_metrics_addr;
-_Atomic int g_metrics_reporting = 0;
+static _Atomic int g_metrics_reporting = 0;
 
 // starts the telemetry thread
 int start_metrics_reporter(callback_metrics* metrics) {
@@ -86,12 +88,15 @@ static DWORD WINAPI metrics_reporter_thread(LPVOID arg) {
 	clbk_metrics_new_period(metrics);
 	while(atomic_load_explicit(&g_metrics_reporting, memory_order_relaxed)) {
 
-		Sleep(500);
+		Sleep(REPORTER_SLEEPINESS);
 		get_clbk_metrics_snapshot(metrics, &current_snap);
 		clbk_metrics_new_period(metrics);
 
 		compare_clbk_metrics(&prev_snap, &current_snap, telemetry_string, &worst_callback);
-		sendto(g_metrics_sock, (const char*)telemetry_string, MAX_LEN_TELEMETRY, 0, (const struct sockaddr *)&g_metrics_addr, sizeof g_metrics_addr);
+		size_t pkt_len = strlen(telemetry_string);
+		if (pkt_len > 0) {
+    		sendto(g_metrics_sock, telemetry_string, (int)pkt_len, 0, (const struct sockaddr *)&g_metrics_addr, sizeof g_metrics_addr);
+		}
 
 		prev_snap = current_snap;
 	}
@@ -102,6 +107,7 @@ static DWORD WINAPI metrics_reporter_thread(LPVOID arg) {
 static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst) {
 
 	uint32_t d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows;
+	uint32_t d_buckets[NUM_CLBK_BUCKETS];
 	double avg_ms;
 
 	d_clbks = current_snap->total_clbks - prev_snap->total_clbks;
@@ -109,6 +115,11 @@ static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_
 	longest_clbk = current_snap->longest_clbk;
 	d_underflows = current_snap->underflows - prev_snap->underflows;
 	d_overflows = current_snap->overflows - prev_snap->overflows;
+
+	// each bucket is a running total too, so its delta works the same way, wrap included
+	for (int i = 0; i < NUM_CLBK_BUCKETS; i++) {
+		d_buckets[i] = current_snap->clbk_buckets[i] - prev_snap->clbk_buckets[i];
+	}
 
 	if (longest_clbk > *worst){
 		*worst = longest_clbk;
@@ -121,7 +132,7 @@ static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_
 		avg_ms = 0.0;
 	}
 
-	package_telemetry(tele_string, d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows);
+	package_telemetry(tele_string, d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows,  d_buckets);
 	// fprintf(stderr, "delta num callbacks: %u, delta aggregate time: %u, longest this cycle: %u\n", d_clbks, d_agg_time, longest_clbk);
 	// fprintf(stderr, "delta overflows: %u, delta underflows: %u\n", d_overflows, d_underflows);
 	fprintf(stderr, "average callback time: %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n", avg_ms, *worst / 1000.0, BUDGET_MS);
