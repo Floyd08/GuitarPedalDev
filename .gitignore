@@ -38,4 +38,6 @@ Container Registry.txt
 ArgoCD.txt
 GuitarPedalDev_CircleCI_token.txt
 deploy/GuitarPedalDev_pub_priv/*
+grafana.txt
+GuitarPedalDev_Kubernetes_Reference.pdf
  
