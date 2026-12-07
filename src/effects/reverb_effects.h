@@ -74,7 +74,6 @@ typedef struct {
 	float decay_gain;
 	float wet_gain;
 	float dry_gain;
-	int bypass;
 
 } series_ap_reverb_engine;
 
@@ -88,12 +87,12 @@ typedef struct {
 	float wet_gain;										// Used to set the dry/wet mix of the effect
 	float dry_gain;
 	float sample_rate;									// cached, to recalculate the low pass when the cutoff changes
-	int bypass;
 
 } freeverb_reverb_engine;
 
 // One of Schroeder's reverb designs, built on 5 allpass filters in series
 void series_ap_reverb_engine_init(series_ap_reverb_engine* r_engine, int sample_rate);
+void series_ap_reverb_free(effects_engine* engine);
 void process_series_ap_reverb(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
 
 float set_sap_rvrb_decay(effects_engine* engine, float decay);
@@ -102,6 +101,7 @@ float set_sap_rvrb_bypass(effects_engine* engine, float bypass);
 
 // a Freeverb style reverb design
 void freeverb_reverb_engine_init(freeverb_reverb_engine* r_engine, int sample_rate);
+void freverb_reverb_free(effects_engine* engine);
 void process_freeverb(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
 
 float set_freeverb_wet_mix(effects_engine* engine, float wet_mix);

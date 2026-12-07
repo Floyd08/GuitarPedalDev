@@ -34,9 +34,9 @@ void chorus_modulation_init(chorus_modulation_engine* m_engine, int sample_rate)
 	base.controls = chorus_controls;
 	base.num_controls = CHRS_NUM_CONTROLS;
 	base.colour = "#FF00FF";
+	base.prcs = process_chorus;
+	base.freedom = chorus_free;
 	m_engine->base = base;
-	m_engine->base.prcs = process_chorus;
-	m_engine->base.freedom = chorus_free;
 
 	float samples_per_ms = sample_rate / 1000.0f;
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_CH_RATE, sample_rate);
@@ -60,9 +60,9 @@ void flanger_modulation_init(flanger_modulation_engine* m_engine, int sample_rat
 	base.controls = flanger_controls;
 	base.num_controls = FLNG_NUM_CONTROLS;
 	base.colour = "#9400D3";
+	base.prcs = process_flanger;
+	base.freedom = flanger_free;
 	m_engine->base = base;
-	m_engine->base.prcs = process_flanger;
-	m_engine->base.freedom = flanger_free;
 
 	float samples_per_ms = sample_rate / 1000.0f;
 
@@ -93,9 +93,9 @@ void phaser_modulation_init(phaser_modulation_engine* m_engine, int sample_rate)
 	base.controls = phaser_controls;
 	base.num_controls = PHS_NUM_CONTROLS;
 	base.colour = "#6A5ACD";
+	base.prcs = process_phaser;
+	base.freedom = phaser_free;
 	m_engine->base = base;
-	m_engine->base.prcs = process_phaser;
-	m_engine->base.freedom = phaser_free;
 
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_PHS_RATE, sample_rate);
 

@@ -38,15 +38,26 @@ static void init_phaser(effects_engine* engine, int sample_rate, int buffer_size
 	(void)buffer_size;
 	phaser_modulation_init((phaser_modulation_engine*) engine, sample_rate);
 }
+static void init_sap_reverb(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	series_ap_reverb_engine_init((series_ap_reverb_engine*) engine, sample_rate);
+}
+static void init_freeverb_reverb(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	freeverb_reverb_engine_init((freeverb_reverb_engine*) engine, sample_rate);
+}
+
 
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
 	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
-	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head},
-	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus},
-	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger},
-	{ .name = "phaser", .size = sizeof(phaser_modulation_engine), .start_the_func = init_phaser}
+	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head },
+	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus },
+	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger },
+	{ .name = "phaser", .size = sizeof(phaser_modulation_engine), .start_the_func = init_phaser },
+	{ .name = "series_ap_reverb", .size = sizeof(series_ap_reverb_engine), .start_the_func = init_sap_reverb },
+	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb }
 };
 
 // Counted from the table, so it can never disagree with it

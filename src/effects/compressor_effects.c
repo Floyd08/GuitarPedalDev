@@ -21,9 +21,9 @@ void compressor_init(compressor_engine* c_engine, int sample_rate) {
 	base.controls = compressor_controls;
 	base.num_controls = COMP_NUM_CONTROLS;
 	base.colour = "#C0C0C0";
+	base.prcs = process_compressor;
+	base.freedom = compressor_free;
 	c_engine->base = base;
-	c_engine->base.prcs = process_compressor;
-	c_engine->base.freedom = compressor_free;
 
 	// envelope_follower_init(&c_engine->e_fol, DFLT_COMP_ATCK, DFLT_COMP_RLSE, sample_rate);
 

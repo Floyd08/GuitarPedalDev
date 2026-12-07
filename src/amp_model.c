@@ -217,6 +217,8 @@ void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buff
 	}
 }
 
+
+// amp_model, amp_head, amp_cab
 void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 
 	// set up base type
@@ -310,6 +312,7 @@ void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int 
 	process_filter_cab(&a_cab->cab, out_buf, out_buf, buffer_size);
 }
 
+
 // combo amp update functions
 float set_preamp_gain(effects_engine* engine, float gain) {
 
@@ -387,6 +390,7 @@ float set_preamp_mid_centre(effects_engine* engine, float centre) {
 
 	return new_centre;
 }
+
 
 // amp head update functions
 float set_amp_head_gain(effects_engine* engine, float gain) {
