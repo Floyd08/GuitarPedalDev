@@ -1,18 +1,33 @@
 #include <string.h>
 #include "effect_registry.h"
 #include "gain_effects.h"
+#include "master_effects.h"
+#include "gain_effects.h"
+#include "EQ_effects.h"
+#include "compressor_effects.h"
+#include "amplitude_effects.h"
+#include "delay_effects.h"
+#include "modulation_effects.h"
+#include "reverb_effects.h"
+#include "bitcrush_effects.h"
+#include "amp_model.h"
 
 // Wrappers. Each effect's own initializer takes its own engine type (gain_engine*, amp_model*, ...),
 // so it can't be stored in the table directly. A wrapper gives it the common init_func shape.
 // The cast is safe because base is the first member of every engine struct.
 static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) {
-
 	build_fav_distort_1((gain_engine*)engine, sample_rate, buffer_size);
+}
+
+static void init_compressor(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	compressor_init((compressor_engine*) engine, sample_rate);
 }
 
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
-	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
+	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
+	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain }
 };
 
 // Counted from the table, so it can never disagree with it

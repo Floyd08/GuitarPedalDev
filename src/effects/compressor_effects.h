@@ -79,6 +79,7 @@ typedef struct {
 
 void compressor_init(compressor_engine* c_engine, int sample_rate);
 void process_compressor(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+void compressor_free(effects_engine* engine);
 
 float set_comp_attack(effects_engine* engine, float attack);
 float set_comp_release(effects_engine* engine, float release);
