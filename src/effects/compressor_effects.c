@@ -41,7 +41,7 @@ void process_compressor(effects_engine* engine, float *in_buf, float *out_buf, i
 	
 	compressor_engine* c_engine = (compressor_engine*)engine;
 
-	if (c_engine->bypass == 0) {
+	if (c_engine->base.bypass == 0) {
 		return;
 	}
 

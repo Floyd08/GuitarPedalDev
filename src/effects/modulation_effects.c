@@ -14,8 +14,6 @@ const ControlDef flanger_controls[FLNG_NUM_CONTROLS] = {
 	[FLNG_CTRL_DEPTH] = {.name = "flng_depth", .label = "Depth", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_DEPTH_SET, .update_func = set_flanger_depth, .units = "ms" },
 	[FLNG_CTRL_FDBK] = {.name = "flng_feedback", .label = "Feedback", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_FDBK_SET, .update_func = set_flanger_feedback, .units = "" },
 	[FLNG_CTRL_MIX] = {.name = "flng_mix", .label = "Mix", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_MIX_SET, .update_func = set_flanger_mix, .units = "" },
-	// [FLNG_CTRL_FRWD] = {.name = "flng_forward", .label = "Feedforward", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_FRWD_SET, .update_func = set_flanger_feedforward, .units = "" },
-	// [FLNG_CTRL_BLND] = {.name = "flng_blend", .label = "Blend", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_DRY_SET, .update_func = set_flanger_dry, .units = "" },
 	[FLNG_CTRL_HPF] = {.name = "flng_tone", .label = "Tone", .type = CTRL_KNOB, .row = MODULATION_ROW_NUM	, .default_value = DFLT_FLNG_HPF_SET, .update_func = set_flanger_hpf, .units = "Hz" },
 	[FLNG_CTRL_POL] = { .name = "flng_pol", .label = "Polarity", .type = CTRL_SWITCH, .row = MODULATION_ROW_NUM, .default_value = DFLT_FLNG_POL_SET, .update_func = set_flanger_polarity, .units = "" },
 	[FLNG_CTRL_BYPASS] = { .name = "flng_bypass", .label = "Bypass", .type = CTRL_SWITCH, .row = MODULATION_ROW_NUM, .default_value = OFF, .update_func = set_flanger_bypass, .units = "" }
@@ -37,9 +35,10 @@ void chorus_modulation_init(chorus_modulation_engine* m_engine, int sample_rate)
 	base.num_controls = CHRS_NUM_CONTROLS;
 	base.colour = "#FF00FF";
 	m_engine->base = base;
+	m_engine->base.prcs = process_chorus;
+	m_engine->base.freedom = chorus_free;
 
 	float samples_per_ms = sample_rate / 1000.0f;
-
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_CH_RATE, sample_rate);
 	r_buffer_init(&m_engine->chorus_line, CH_BUFF_SIZE);
 	m_engine->base_delay_ms = CH_BASE_DLY;
@@ -62,6 +61,8 @@ void flanger_modulation_init(flanger_modulation_engine* m_engine, int sample_rat
 	base.num_controls = FLNG_NUM_CONTROLS;
 	base.colour = "#9400D3";
 	m_engine->base = base;
+	m_engine->base.prcs = process_flanger;
+	m_engine->base.freedom = flanger_free;
 
 	float samples_per_ms = sample_rate / 1000.0f;
 
@@ -93,6 +94,8 @@ void phaser_modulation_init(phaser_modulation_engine* m_engine, int sample_rate)
 	base.num_controls = PHS_NUM_CONTROLS;
 	base.colour = "#6A5ACD";
 	m_engine->base = base;
+	m_engine->base.prcs = process_phaser;
+	m_engine->base.freedom = phaser_free;
 
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_PHS_RATE, sample_rate);
 
@@ -114,7 +117,7 @@ void process_chorus(effects_engine* engine, float* in_buf, float* out_buf, int b
 
 	chorus_modulation_engine* m_engine = (chorus_modulation_engine*) engine;
 
-	if (m_engine->bypass == 0) {
+	if (m_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -151,7 +154,7 @@ void process_flanger(effects_engine* engine, float* in_buf, float* out_buf, int 
 
 	flanger_modulation_engine* m_engine = (flanger_modulation_engine*) engine;
 
-	if (m_engine->bypass == 0) {
+	if (m_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -190,7 +193,7 @@ void process_phaser(effects_engine* engine, float* in_buf, float* out_buf, int b
 
 	phaser_modulation_engine* m_engine = (phaser_modulation_engine*) engine;
 
-	if (m_engine->bypass == 0) {
+	if (m_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -222,6 +225,26 @@ void process_phaser(effects_engine* engine, float* in_buf, float* out_buf, int b
 
 }
 
+void chorus_free(effects_engine* engine) {
+
+	chorus_modulation_engine* m_engine = (chorus_modulation_engine*) engine;
+
+	r_buffer_free(&m_engine->chorus_line);
+}
+
+void flanger_free(effects_engine* engine) {
+
+	flanger_modulation_engine* m_engine = (flanger_modulation_engine*) engine;
+
+	r_buffer_free(&m_engine->chorus_line);
+	bq_destroy(m_engine->hpf);
+}
+
+void phaser_free(effects_engine* engine) {
+	(void) engine;
+	// phaser_modulation_engine* m_engine = (phaser_modulation_engine*) engine;
+	// phaser_modulation_engine has nothing that needs to be freed, so for now this is a placeholder, for the effects registry
+}
 
 // update functions for Chorus
 float set_chorus_rate(effects_engine* engine, float rate) {
@@ -261,7 +284,7 @@ float set_chorus_bypass(effects_engine* engine, float bypass) {
 	chorus_modulation_engine* m_engine = (chorus_modulation_engine*) engine;
 
 	int new_bypass = (int)bypass;
-	m_engine->bypass = new_bypass;
+	m_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -362,7 +385,7 @@ float set_flanger_bypass(effects_engine* engine, float bypass) {
 	flanger_modulation_engine* m_engine = (flanger_modulation_engine*) engine;
 
 	int new_bypass = (int)bypass;
-	m_engine->bypass = new_bypass;
+	m_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -416,7 +439,7 @@ float set_phaser_bypass(effects_engine* engine, float bypass) {
 	phaser_modulation_engine* m_engine = (phaser_modulation_engine*) engine;
 
 	int new_bypass = (int)bypass;
-	m_engine->bypass = new_bypass;
+	m_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }

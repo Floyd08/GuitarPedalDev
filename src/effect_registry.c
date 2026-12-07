@@ -26,12 +26,27 @@ static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) 
 static void init_amp_head(effects_engine* engine, int sample_rate, int buffer_size) {
 	amp_head_init((amp_head*) engine, sample_rate, buffer_size);
 }
+static void init_chorus(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	chorus_modulation_init((chorus_modulation_engine*) engine, sample_rate);
+}
+static void init_flanger(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	flanger_modulation_init((flanger_modulation_engine*) engine, sample_rate);
+}
+static void init_phaser(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	phaser_modulation_init((phaser_modulation_engine*) engine, sample_rate);
+}
 
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
 	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
-	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head}
+	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head},
+	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus},
+	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger},
+	{ .name = "phaser", .size = sizeof(phaser_modulation_engine), .start_the_func = init_phaser}
 };
 
 // Counted from the table, so it can never disagree with it
