@@ -67,7 +67,7 @@ const fx_reg fx_registry[] = {
 	{ .name = "series_ap_reverb", .size = sizeof(series_ap_reverb_engine), .start_the_func = init_sap_reverb },
 	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
 	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
-	{ .name = "harmonic tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem}
+	{ .name = "harmonic_tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem}
 };
 
 // Counted from the table, so it can never disagree with it

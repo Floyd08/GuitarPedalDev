@@ -71,7 +71,7 @@ void tremolo_free(effects_engine* engine) {
 void harmonic_tremolo_amplitude_init(harmonic_trem_amplitude_engine* a_engine, int sample_rate) {
 
 	effects_engine base;
-	effects_engine_init(&base, "harmonic tremolo");
+	effects_engine_init(&base, "harmonic_tremolo");
 	base.controls = harmonic_tremolo_controls;
 	base.num_controls = TRM_NUM_CONTROLS;
 	base.colour = "#7FFF00";
