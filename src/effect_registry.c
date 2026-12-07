@@ -46,6 +46,14 @@ static void init_freeverb_reverb(effects_engine* engine, int sample_rate, int bu
 	(void)buffer_size;
 	freeverb_reverb_engine_init((freeverb_reverb_engine*) engine, sample_rate);
 }
+static void init_tremolo(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	tremolo_amplitude_init((tremolo_amplitude_engine*) engine, sample_rate);
+}
+static void init_harmonic_trem(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	harmonic_tremolo_amplitude_init((harmonic_trem_amplitude_engine*) engine, sample_rate);
+}
 
 
 // One entry per effect. To register another, write its wrapper above and add a line here
@@ -57,7 +65,9 @@ const fx_reg fx_registry[] = {
 	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger },
 	{ .name = "phaser", .size = sizeof(phaser_modulation_engine), .start_the_func = init_phaser },
 	{ .name = "series_ap_reverb", .size = sizeof(series_ap_reverb_engine), .start_the_func = init_sap_reverb },
-	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb }
+	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
+	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
+	{ .name = "harmonic tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem}
 };
 
 // Counted from the table, so it can never disagree with it

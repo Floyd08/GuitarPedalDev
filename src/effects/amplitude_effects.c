@@ -23,6 +23,8 @@ void tremolo_amplitude_init(tremolo_amplitude_engine* a_engine, int sample_rate)
 	base.controls = tremolo_controls;
 	base.num_controls = TRM_NUM_CONTROLS;
 	base.colour = "#00FF7F";
+	base.prcs = process_tremolo;
+	base.freedom = tremolo_free;
 	a_engine->base = base;
 
 	low_freq_oscillator_init(&a_engine->lfo, DFLT_TRM_RATE, sample_rate);
@@ -36,7 +38,7 @@ void process_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int 
 
 	tremolo_amplitude_engine* a_engine = (tremolo_amplitude_engine*) engine;
 
-	if (a_engine->bypass == 0) {
+	if (a_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -59,6 +61,12 @@ void process_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int 
 	}
 }
 
+void tremolo_free(effects_engine* engine) {
+
+	(void) engine;
+	// tremolo_amplitude_engine* a_engine = (tremolo_amplitude_engine*) engine;
+	// tremolo_amplitude_engine has nothing that needs to be freed, so for the moment this is a place holder for the effects registry
+}
 
 void harmonic_tremolo_amplitude_init(harmonic_trem_amplitude_engine* a_engine, int sample_rate) {
 
@@ -67,6 +75,8 @@ void harmonic_tremolo_amplitude_init(harmonic_trem_amplitude_engine* a_engine, i
 	base.controls = harmonic_tremolo_controls;
 	base.num_controls = TRM_NUM_CONTROLS;
 	base.colour = "#7FFF00";
+	base.prcs = process_harmonic_tremolo;
+	base.freedom = harmonic_tremolo_free;
 	a_engine->base = base;
 
 	low_freq_oscillator_init(&a_engine->lfo, DFLT_TRM_RATE, sample_rate);
@@ -82,7 +92,7 @@ void process_harmonic_tremolo(effects_engine* engine, float* in_buf, float* out_
 
 	harmonic_trem_amplitude_engine* a_engine = (harmonic_trem_amplitude_engine*) engine;
 
-	if (a_engine->bypass == 0) {
+	if (a_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -110,6 +120,13 @@ void process_harmonic_tremolo(effects_engine* engine, float* in_buf, float* out_
 		output = (dry_level * dry_sig) + (a_engine->wet * wet_sig);
 		out_buf[i] = output;
 	}
+}
+
+void harmonic_tremolo_free(effects_engine* engine) {
+
+	(void) engine;
+	// harmonic_trem_amplitude_engine* a_engine = (harmonic_trem_amplitude_engine*) engine;
+	// harmonic_trem_amplitude_engine has nothing that needs to be freed, so for the moment this is a place holder for the effects registry
 }
 
 // classic tremollo control functions
@@ -149,7 +166,7 @@ float set_tremolo_bypass(effects_engine* engine, float bypass) {
 	tremolo_amplitude_engine* a_engine = (tremolo_amplitude_engine*) engine;
 
 	int new_bypass = (int)bypass;
-	a_engine->bypass = new_bypass;
+	a_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -191,7 +208,7 @@ float set_harmonic_trem_bypass(effects_engine* engine, float bypass) {
 	harmonic_trem_amplitude_engine* a_engine = (harmonic_trem_amplitude_engine*) engine;
 
 	int new_bypass = (int)bypass;
-	a_engine->bypass = new_bypass;
+	a_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
