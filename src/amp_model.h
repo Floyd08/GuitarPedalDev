@@ -82,6 +82,7 @@ typedef struct {
 	tone_stack tone;				// tone stack pointer
 	float bias;						// pushes the signal positive or negative to acheive asymmetric clipping		0.15
 	float bias_precomp;				// stage 2 bias precomputed
+	biquad* dc_blocker;				// stop any offset introduced from leaveing the pre-amp
 	// biquad* image_filter;		// A lowpass filter, calibrated for antt-imaging
 	// biquad* alias_filter;		// A lowpass filter, calibrated for anti-aliasing -- filters have a state to themselves, so we can't use one filter for both steps
 	ai_aa_filter image_filter;		// A set of 2nd order lowpass filters, calibrated for anti-imaging

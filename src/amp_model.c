@@ -69,6 +69,7 @@ void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size) {
 	pre_amp->interstage_lpf = op_new(OP_LOWPASS, 7000, UNITY_GAIN, oversample_rate);
 	pre_amp->bias = 0.15f;
 	pre_amp->bias_precomp = tanhf(pre_amp->bias);
+	pre_amp->dc_blocker = bq_new(HIGHPASS, 20, 0.7071, 0, oversample_rate);
 	
 	pre_amp->oversampling_buffer = calloc( buffer_size * OVERSAMPLING_FACTOR, sizeof(float) );
 	ai_aa_filter_init(&pre_amp->image_filter, OVERSAMPLING_FACTOR, sample_rate);
@@ -118,6 +119,7 @@ void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer
 		sample = sample * pre_amp->drive;
 		sample = sample + pre_amp->bias;
 		sample = tanh_distortion(sample) - pre_amp->bias_precomp;
+		sample = bq_process(pre_amp->dc_blocker, sample);
 		sample = sample * pre_amp->level;
 
 		//sample = bq_process(pre_amp->alias_filter, sample);
