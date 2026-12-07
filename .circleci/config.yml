@@ -66,11 +66,12 @@ jobs:
       - run:
           name: Render test signals through the effect
           command: |
-            effect=distortion
-            mkdir -p renders/$effect
-            for f in src/analysis/test_signals/*.wav; do
-              echo "rendering $(basename "$f") through $effect"
-              ./build/render "$f" renders/$effect/"$(basename "$f")" $effect
+            for effect in $(./build/render --list); do
+              mkdir -p renders/$effect
+              for f in src/analysis/test_signals/*.wav; do
+                echo "rendering $(basename "$f") through $effect"
+                ./build/render "$f" renders/$effect/"$(basename "$f")" $effect
+              done
             done
       - run:
           name: Measure rendered audio
