@@ -81,9 +81,9 @@ void pre_amp_free(pre_amp* pre_amp) {
 
 	tone_stack_free(&pre_amp->tone);
 
-	bq_destroy(pre_amp->input_hpf);
-	bq_destroy(pre_amp->interstage_hpf);
-	bq_destroy(pre_amp->interstage_lpf);
+	op_destroy(pre_amp->input_hpf);
+	op_destroy(pre_amp->interstage_hpf);
+	op_destroy(pre_amp->interstage_lpf);
 
 	free(pre_amp->oversampling_buffer);
 	ai_aa_filter_free(&pre_amp->image_filter);
