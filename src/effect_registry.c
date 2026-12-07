@@ -15,19 +15,23 @@
 // Wrappers. Each effect's own initializer takes its own engine type (gain_engine*, amp_model*, ...),
 // so it can't be stored in the table directly. A wrapper gives it the common init_func shape.
 // The cast is safe because base is the first member of every engine struct.
-static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) {
-	build_fav_distort_1((gain_engine*)engine, sample_rate, buffer_size);
-}
 
 static void init_compressor(effects_engine* engine, int sample_rate, int buffer_size) {
 	(void)buffer_size;
 	compressor_init((compressor_engine*) engine, sample_rate);
 }
+static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) {
+	build_fav_distort_1((gain_engine*)engine, sample_rate, buffer_size);
+}
+static void init_amp_head(effects_engine* engine, int sample_rate, int buffer_size) {
+	amp_head_init((amp_head*) engine, sample_rate, buffer_size);
+}
 
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
-	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain }
+	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
+	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head}
 };
 
 // Counted from the table, so it can never disagree with it

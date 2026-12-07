@@ -156,6 +156,7 @@ void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buff
 void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size);
 void process_amp_model(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
 void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size);
+void amp_head_free(effects_engine* engine);
 void process_amp_head(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
 void amp_cab_init(amp_cab* a_cab, int sample_rate);
 void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);

@@ -77,6 +77,19 @@ void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size) {
 	// pre_amp->alias_filter = alias_init(OVERSAMPLING_FACTOR, oversample_rate);
 }
 
+void pre_amp_free(pre_amp* pre_amp) {
+
+	tone_stack_free(&pre_amp->tone);
+
+	bq_destroy(pre_amp->input_hpf);
+	bq_destroy(pre_amp->interstage_hpf);
+	bq_destroy(pre_amp->interstage_lpf);
+
+	free(pre_amp->oversampling_buffer);
+	ai_aa_filter_free(&pre_amp->image_filter);
+	ai_aa_filter_free(&pre_amp->alias_filter);
+}
+
 void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer_size) {
 
 	float sample;
@@ -244,6 +257,8 @@ void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size) {
 	base.controls = amp_head_controls;
 	base.num_controls = AMP_HEAD_NUM_CONTROLS;
 	base.colour = "#FF8C00";
+	base.prcs = process_amp_head;
+	base.freedom = amp_head_free;
 
 	pre_amp pr_amp;
 	pre_amp_init(&pr_amp, sample_rate, buffer_size);
@@ -251,6 +266,12 @@ void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size) {
 	a_head->base = base;
 	a_head->pr_amp = pr_amp;
 	a_head->sample_rate = sample_rate;
+}
+
+void amp_head_free(effects_engine* engine) {
+
+	amp_head* a_head  = (amp_head*)engine;
+	pre_amp_free(&a_head->pr_amp);
 }
 
 void process_amp_head(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
