@@ -107,8 +107,8 @@ typedef struct {
 typedef struct {
 
 	biquad* input_hpf;			// input highpass, 80Hz
-	biquad* bass_res;			// resonance peaks
-	biquad* breakup_notch;			// resonance peaks
+	// biquad* bass_res;		// resonance peaks
+	biquad* breakup_notch;		// resonance peaks
 	biquad* mid_res;
 	biquad* treble_res;
 	biquad* output_lp1;			// cascaded lowpass filters, for a steeper roll off

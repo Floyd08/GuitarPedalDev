@@ -203,7 +203,7 @@ void filter_cab_init(filter_cab* cab, int sample_rate) {
 void filter_cab_free(filter_cab* cab) {
 
 	bq_destroy(cab->input_hpf);
-	bq_destroy(cab->bass_res);
+	// bq_destroy(cab->bass_res);
 	bq_destroy(cab->breakup_notch);
 	bq_destroy(cab->mid_res);
 	bq_destroy(cab->treble_res);
@@ -211,7 +211,7 @@ void filter_cab_free(filter_cab* cab) {
 	bq_destroy(cab->output_lp2);
 
 	cab->input_hpf = NULL;
-	cab->bass_res = NULL;
+	// cab->bass_res = NULL;
 	cab->breakup_notch = NULL;
 	cab->mid_res = NULL;
 	cab->treble_res = NULL;
