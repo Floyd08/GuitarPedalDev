@@ -16,6 +16,7 @@ enum {
 	DLY_CTRL_TIME,
 	DLY_CTRL_WET,
 	DLY_CTRL_ECHO,
+	DLY_CTRL_BYPASS,
 	DLY_NUM_CONTROLS
 };
 extern const ControlDef delay_controls[DLY_NUM_CONTROLS];
@@ -36,10 +37,12 @@ typedef struct {
 
 void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size);
 void process_delay(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void delay_free(effects_engine* engine);
 
 float set_delay_time(effects_engine* engine, float time);
 float set_delay_wet_mix(effects_engine* engine, float wet_mix);
 float set_delay_fdbk_gain(effects_engine* engine, float gain);
+float set_delay_bypass(effects_engine* engine, float bypass);
 
 int ms_to_samples(int time_ms, int sample_rate);
 

@@ -3,9 +3,10 @@
 #include "delay_effects.h"
 
 const ControlDef delay_controls[DLY_NUM_CONTROLS] = {
-	[DLY_CTRL_TIME] = {.name = "delay", .label = "Delay", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_DELAY, .update_func = set_delay_time, .units = "ms" },
-	[DLY_CTRL_WET] = {.name = "delay_wet", .label = "Dry/Wet", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_WET_MIX, .update_func = set_delay_wet_mix, .units = "" },
-	[DLY_CTRL_ECHO] = {.name = "echo", .label = "Echo", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_DLY_GAIN, .update_func = set_delay_fdbk_gain, .units = "dB"  },
+	[DLY_CTRL_TIME] = { .name = "delay", .label = "Delay", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_DELAY, .update_func = set_delay_time, .units = "ms" },
+	[DLY_CTRL_WET] = { .name = "delay_wet", .label = "Dry/Wet", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_WET_MIX, .update_func = set_delay_wet_mix, .units = "" },
+	[DLY_CTRL_ECHO] = { .name = "echo", .label = "Echo", .type = CTRL_KNOB, .row = DELAY_ROW_NUM, .default_value = DFLT_DLY_GAIN, .update_func = set_delay_fdbk_gain, .units = "dB"  },
+	[DLY_CTRL_BYPASS] = { .name = "dly_bypass", .label = "Bypass", .type = CTRL_SWITCH, .row = DELAY_ROW_NUM, .default_value = OFF, .update_func = set_delay_bypass, .units = "" }
 };
 
 void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size) {
@@ -15,11 +16,10 @@ void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size
 	base.controls = delay_controls;
 	base.num_controls = DLY_NUM_CONTROLS;
 	base.colour = "#4682B4";
+	base.prcs = process_delay;
+	base.freedom = delay_free;
 	dl_engine->base = base;
 
-	// ring_buffer r_buf;
-	// r_buffer_init(&r_buf, DFLT_BUFFER_SIZE);
-	// dl_engine->r_buf = r_buf;
 	r_buffer_init(&dl_engine->r_buf, DFLT_BUFFER_SIZE);
 	dl_engine->low_pass = bq_new(LOWPASS, 3000, 0.7071, -3, sample_rate);
 	
@@ -30,11 +30,17 @@ void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size
 	dl_engine->delay_scratch = calloc(buffer_size, sizeof(float));
 	dl_engine->sample_rate = sample_rate;
 
+	dl_engine->base.bypass = OFF;
+
 }
 
 void process_delay(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {
 
 	delay_engine* dl_engine = (delay_engine*)engine;
+
+	if (dl_engine->base.bypass == 0) {
+		return;
+	}
 
 	float* scratch = dl_engine->delay_scratch;
 
@@ -96,4 +102,14 @@ float set_delay_fdbk_gain(effects_engine* engine, float gain) {
 	dl_engine->feedback_gain = new_feedback;
 
 	return linear_gain_to_decibels(new_feedback);
+}
+
+float set_delay_bypass(effects_engine* engine, float bypass) {
+
+	delay_engine* dl_engine = (delay_engine*)engine;
+
+	int new_bypass = (int)bypass;
+	dl_engine->base.bypass = new_bypass;
+
+	return new_bypass;
 }

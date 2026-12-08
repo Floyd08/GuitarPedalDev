@@ -42,6 +42,9 @@ static void init_phaser(effects_engine* engine, int sample_rate, int buffer_size
 	(void)buffer_size;
 	phaser_modulation_init((phaser_modulation_engine*) engine, sample_rate);
 }
+static void init_delay(effects_engine* engine, int sample_rate, int buffer_size) {
+	delay_engine_init((delay_engine*) engine, sample_rate, buffer_size);
+}
 static void init_sap_reverb(effects_engine* engine, int sample_rate, int buffer_size) {
 	(void)buffer_size;
 	series_ap_reverb_engine_init((series_ap_reverb_engine*) engine, sample_rate);
@@ -73,6 +76,7 @@ const fx_reg fx_registry[] = {
 	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus },
 	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger },
 	{ .name = "phaser", .size = sizeof(phaser_modulation_engine), .start_the_func = init_phaser },
+	{ .name = "delay", .size = sizeof(delay_engine), .start_the_func = init_delay },
 	{ .name = "series_ap_reverb", .size = sizeof(series_ap_reverb_engine), .start_the_func = init_sap_reverb },
 	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
 	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
