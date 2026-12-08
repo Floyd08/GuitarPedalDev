@@ -20,6 +20,10 @@ static void init_compressor(effects_engine* engine, int sample_rate, int buffer_
 	(void)buffer_size;
 	compressor_init((compressor_engine*) engine, sample_rate);
 }
+static void init_EQ(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	EQ_init((EQ_engine*) engine, sample_rate);
+}
 static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) {
 	build_fav_distort_1((gain_engine*)engine, sample_rate, buffer_size);
 }
@@ -61,6 +65,13 @@ static void init_harmonic_trem(effects_engine* engine, int sample_rate, int buff
 	(void)buffer_size;
 	harmonic_tremolo_amplitude_init((harmonic_trem_amplitude_engine*) engine, sample_rate);
 }
+static void init_amp_cab(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	amp_cab_init((amp_cab*) engine, sample_rate);
+}
+static void init_amp_model(effects_engine* engine, int sample_rate, int buffer_size) {
+	amp_model_init((amp_model*) engine, sample_rate, buffer_size);
+}
 static void init_master(effects_engine* engine, int sample_rate, int buffer_size) {
 	(void)sample_rate;
 	master_effects_init((master_effects_engine*) engine, buffer_size);
@@ -70,6 +81,7 @@ static void init_master(effects_engine* engine, int sample_rate, int buffer_size
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
+	{ .name = "EQ", .size = sizeof(EQ_engine), .start_the_func = init_EQ },
 	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
 	{ .name = "bitcrush", .size = sizeof(bit_engine), .start_the_func = init_bitcrush },
 	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head },
@@ -81,6 +93,8 @@ const fx_reg fx_registry[] = {
 	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
 	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
 	{ .name = "harmonic_tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem},
+	{ .name = "amp_cab", .size = sizeof(amp_cab), .start_the_func = init_amp_cab },
+	{ .name = "amp_model", .size = sizeof(amp_model), .start_the_func = init_amp_model },
 	{ .name = "master", .size = sizeof(master_effects_engine), .start_the_func = init_master }
 };
 

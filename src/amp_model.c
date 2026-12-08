@@ -85,6 +85,7 @@ void pre_amp_free(pre_amp* pre_amp) {
 	op_destroy(pre_amp->input_hpf);
 	op_destroy(pre_amp->interstage_hpf);
 	op_destroy(pre_amp->interstage_lpf);
+	bq_destroy(pre_amp->dc_blocker);
 
 	free(pre_amp->oversampling_buffer);
 	ai_aa_filter_free(&pre_amp->image_filter);
@@ -199,6 +200,25 @@ void filter_cab_init(filter_cab* cab, int sample_rate) {
 
 }
 
+void filter_cab_free(filter_cab* cab) {
+
+	bq_destroy(cab->input_hpf);
+	bq_destroy(cab->bass_res);
+	bq_destroy(cab->breakup_notch);
+	bq_destroy(cab->mid_res);
+	bq_destroy(cab->treble_res);
+	bq_destroy(cab->output_lp1);
+	bq_destroy(cab->output_lp2);
+
+	cab->input_hpf = NULL;
+	cab->bass_res = NULL;
+	cab->breakup_notch = NULL;
+	cab->mid_res = NULL;
+	cab->treble_res = NULL;
+	cab->output_lp1 = NULL;
+	cab->output_lp2 = NULL;
+}
+
 void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buffer_size) {
 
 	float sample;
@@ -227,6 +247,8 @@ void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 	base.controls = combo_amp_controls;
 	base.num_controls = COMBO_AMP_NUM_CONTROLS;
 	base.colour = "#FFA500";
+	base.prcs = process_amp_model;
+	base.freedom = amp_model_free;
 
 	// set up sub modules
 	pre_amp pr_amp;
@@ -243,6 +265,13 @@ void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 	
 	a_mod->sample_rate = sample_rate;
 
+}
+
+void amp_model_free(effects_engine* engine) {
+
+	amp_model* a_mod = (amp_model*)engine;
+	pre_amp_free(&a_mod->pr_amp);
+	filter_cab_free(&a_mod->cab);
 }
 
 void process_amp_model(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
@@ -292,6 +321,8 @@ void amp_cab_init(amp_cab* a_cab, int sample_rate) {
 	base.controls = NULL;
 	base.num_controls = 0;
 	base.colour = "#FF4500";
+	base.prcs = process_amp_cab;
+	base.freedom = amp_cab_free;
 
 	power_amp pw_amp;
 	power_amp_init(&pw_amp, sample_rate);
@@ -302,6 +333,13 @@ void amp_cab_init(amp_cab* a_cab, int sample_rate) {
 	a_cab->pw_amp = pw_amp;
 	a_cab->cab = cab;
 
+}
+
+void amp_cab_free(effects_engine* engine) {
+
+	amp_cab* a_cab = (amp_cab*)engine;
+	
+	filter_cab_free(&a_cab->cab);
 }
 
 void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {

@@ -146,21 +146,31 @@ typedef struct {
 void tone_stack_init(tone_stack* tone, int sample_rate);
 float process_tone_stack(tone_stack* tone, float sample);
 void tone_stack_free(tone_stack* tone);
+
 void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size);
 void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer_size);
+void pre_amp_free(pre_amp* pre_amp);
+
 void power_amp_init(power_amp* p_amp, int sample_rate);
 void process_power_amp(power_amp* p_amp, float *in_buf, float *out_buf, int buffer_size);
+
 void filter_cab_init(filter_cab* cab, int sample_rate);
 void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buffer_size);
+void filter_cab_free(filter_cab* cab);
 
 // combo amp and head/cab 
 void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size);
+void amp_model_free(effects_engine* engine);
 void process_amp_model(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size);
 void amp_head_free(effects_engine* engine);
 void process_amp_head(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 void amp_cab_init(amp_cab* a_cab, int sample_rate);
+void amp_cab_free(effects_engine* engine);
 void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 
 // combo amp update functions
 float set_preamp_gain(effects_engine* engine, float gain);
