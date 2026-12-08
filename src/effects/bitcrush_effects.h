@@ -68,13 +68,12 @@ typedef struct {
 	float bp_make_gain;			// Make up gain is applied as the band pass filter narrows
 
 	float level;
-	float bypass;
 
 } bit_engine;
 
 void bitcrush_init(bit_engine* b_engine, int sample_rate);
 void process_bitcrush(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
-void bitcrush_free(bit_engine* b_engine);
+void bitcrush_free(effects_engine* engine);
 
 float set_btcrsh_depth(effects_engine* engine, float bit_depth);
 float set_btcrsh_gain (effects_engine* engine, float gain);

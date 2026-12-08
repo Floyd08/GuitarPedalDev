@@ -23,6 +23,10 @@ static void init_compressor(effects_engine* engine, int sample_rate, int buffer_
 static void init_gain(effects_engine* engine, int sample_rate, int buffer_size) {
 	build_fav_distort_1((gain_engine*)engine, sample_rate, buffer_size);
 }
+static void init_bitcrush(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)buffer_size;
+	bitcrush_init((bit_engine*) engine, sample_rate);
+}
 static void init_amp_head(effects_engine* engine, int sample_rate, int buffer_size) {
 	amp_head_init((amp_head*) engine, sample_rate, buffer_size);
 }
@@ -54,12 +58,17 @@ static void init_harmonic_trem(effects_engine* engine, int sample_rate, int buff
 	(void)buffer_size;
 	harmonic_tremolo_amplitude_init((harmonic_trem_amplitude_engine*) engine, sample_rate);
 }
+static void init_master(effects_engine* engine, int sample_rate, int buffer_size) {
+	(void)sample_rate;
+	master_effects_init((master_effects_engine*) engine, buffer_size);
+}
 
 
 // One entry per effect. To register another, write its wrapper above and add a line here
 const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
 	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
+	{ .name = "bitcrush", .size = sizeof(bit_engine), .start_the_func = init_bitcrush },
 	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head },
 	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus },
 	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger },
@@ -67,7 +76,8 @@ const fx_reg fx_registry[] = {
 	{ .name = "series_ap_reverb", .size = sizeof(series_ap_reverb_engine), .start_the_func = init_sap_reverb },
 	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
 	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
-	{ .name = "harmonic_tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem}
+	{ .name = "harmonic_tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem},
+	{ .name = "master", .size = sizeof(master_effects_engine), .start_the_func = init_master }
 };
 
 // Counted from the table, so it can never disagree with it

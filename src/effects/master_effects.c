@@ -14,13 +14,22 @@ void master_effects_init(master_effects_engine* master_engine, int buffer_size) 
     base.controls = master_controls;
     base.num_controls = MASTER_NUM_CONTROLS;
     base.colour = "#DC143C";                    // Crimson
-
+    base.prcs = process_master_volume;
+    base.freedom = master_effects_free;
     master_engine->base = base;
-	master_engine->buffer_size = buffer_size;
+	
+    master_engine->buffer_size = buffer_size;
     set_master_volume(&master_engine->base, DFLT_VOL);
 	//master_engine->master_volume = convert_to_range_exp(DFLT_VOL, minus_60dB, _0dB);
     //#define		minus_60dB			0.001
     //#define		_0dB				1
+}
+
+void master_effects_free(effects_engine* engine) {
+
+    (void) engine;
+    // master_effects_engine* master_engine = (master_effects_engine*)engine;
+    // master effects has nothing that needs to be freed, so for now this is a placeholder fo effects_registry
 }
 
 float set_master_volume(effects_engine* engine, float volume) {

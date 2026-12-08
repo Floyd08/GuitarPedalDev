@@ -17,6 +17,8 @@ void bitcrush_init(bit_engine* b_engine, int sample_rate) {
 	base.controls = bitcrusher_controls;
 	base.num_controls = BITCRSH_NUM_CONTROLS;
 	base.colour = "#8B4513";
+	base.prcs = process_bitcrush;
+	base.freedom = bitcrush_free;
 	b_engine->base = base;
 
 	set_btcrsh_depth(&b_engine->base, DFLT_BCRSH_BTDPTH_SET);
@@ -34,14 +36,14 @@ void bitcrush_init(bit_engine* b_engine, int sample_rate) {
 	set_btcrsh_gain(&b_engine->base, DFLT_BCRSH_GAIN_SET);
 	set_btcrsh_lvl(&b_engine->base, DFLT_BCRSH_LVL_SET);
 
-	b_engine->bypass = OFF;
+	b_engine->base.bypass = OFF;
 }
 
 void process_bitcrush(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {
 
 	bit_engine* b_engine = (bit_engine*)engine;
 
-	if (b_engine->bypass == 0) {
+	if (b_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -78,7 +80,9 @@ void process_bitcrush(effects_engine* engine, float* in_buf, float* out_buf, int
 	}
 }
 
-void bitcrush_free(bit_engine* b_engine) {
+void bitcrush_free(effects_engine* engine) {
+
+	bit_engine* b_engine = (bit_engine*)engine;
 
 	bq_destroy(b_engine->hpf1);
 	bq_destroy(b_engine->hpf2);
@@ -158,7 +162,7 @@ float set_btcrsh_bypass(effects_engine* engine, float bypass) {
 	bit_engine* b_engine = (bit_engine*)engine;
 
 	int new_bypass = (int)bypass;
-	b_engine->bypass = new_bypass;
+	b_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
