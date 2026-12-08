@@ -23,6 +23,8 @@ void EQ_init(EQ_engine* eq, int sample_rate) {
 	base.controls = EQ_controls;
 	base.num_controls = EQ_NUM_CONTROLS;
 	base.colour = "#DAA520";
+	base.prcs = process_EQ;
+	base.freedom = EQ_free;
 
 	eq->base = base;
 	eq->sample_rate = sample_rate;
