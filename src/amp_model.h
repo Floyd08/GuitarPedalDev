@@ -82,6 +82,7 @@ typedef struct {
 	tone_stack tone;				// tone stack pointer
 	float bias;						// pushes the signal positive or negative to acheive asymmetric clipping		0.15
 	float bias_precomp;				// stage 2 bias precomputed
+	biquad* dc_blocker;				// stop any offset introduced from leaveing the pre-amp
 	// biquad* image_filter;		// A lowpass filter, calibrated for antt-imaging
 	// biquad* alias_filter;		// A lowpass filter, calibrated for anti-aliasing -- filters have a state to themselves, so we can't use one filter for both steps
 	ai_aa_filter image_filter;		// A set of 2nd order lowpass filters, calibrated for anti-imaging
@@ -106,8 +107,8 @@ typedef struct {
 typedef struct {
 
 	biquad* input_hpf;			// input highpass, 80Hz
-	biquad* bass_res;			// resonance peaks
-	biquad* breakup_notch;			// resonance peaks
+	// biquad* bass_res;		// resonance peaks
+	biquad* breakup_notch;		// resonance peaks
 	biquad* mid_res;
 	biquad* treble_res;
 	biquad* output_lp1;			// cascaded lowpass filters, for a steeper roll off
@@ -145,20 +146,31 @@ typedef struct {
 void tone_stack_init(tone_stack* tone, int sample_rate);
 float process_tone_stack(tone_stack* tone, float sample);
 void tone_stack_free(tone_stack* tone);
+
 void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size);
 void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer_size);
+void pre_amp_free(pre_amp* pre_amp);
+
 void power_amp_init(power_amp* p_amp, int sample_rate);
 void process_power_amp(power_amp* p_amp, float *in_buf, float *out_buf, int buffer_size);
+
 void filter_cab_init(filter_cab* cab, int sample_rate);
 void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buffer_size);
+void filter_cab_free(filter_cab* cab);
 
 // combo amp and head/cab 
 void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size);
+void amp_model_free(effects_engine* engine);
 void process_amp_model(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size);
+void amp_head_free(effects_engine* engine);
 void process_amp_head(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 void amp_cab_init(amp_cab* a_cab, int sample_rate);
+void amp_cab_free(effects_engine* engine);
 void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size);
+
 
 // combo amp update functions
 float set_preamp_gain(effects_engine* engine, float gain);

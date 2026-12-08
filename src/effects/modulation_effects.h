@@ -184,12 +184,15 @@ typedef struct {
 
 void chorus_modulation_init(chorus_modulation_engine* m_engine, int sample_rate);
 void process_chorus(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void chorus_free(effects_engine* engine);
 
 void flanger_modulation_init(flanger_modulation_engine* m_engine, int sample_rate);
 void process_flanger(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void flanger_free(effects_engine* engine);
 
 void phaser_modulation_init(phaser_modulation_engine* m_engine, int sample_rate);
 void process_phaser(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void phaser_free(effects_engine* engine);
 
 // chorus control functions
 float set_chorus_rate(effects_engine* engine, float rate);

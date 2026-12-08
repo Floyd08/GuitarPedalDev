@@ -33,6 +33,7 @@ enum {
 	EQ_CTRL_B_FREQ,						// Bass freq sweep control
 	EQ_CTRL_M_FREQ,						// Bass freq sweep control
 	EQ_CTRL_T_FREQ,						// Bass freq sweep control
+	EQ_BYPASS,
 	EQ_NUM_CONTROLS
 };
 extern const ControlDef EQ_controls[EQ_NUM_CONTROLS];
@@ -67,6 +68,8 @@ float EQ_update_lsf_centre(effects_engine* engine, float new_gain);
 float EQ_update_mpf_centre(effects_engine* engine, float new_gain);
 float EQ_update_hsf_centre(effects_engine* engine, float new_gain);
 
-void EQ_free(EQ_engine* eq);
+float EQ_set_bypass(effects_engine* engine, float bypass);
+
+void EQ_free(effects_engine* engine);
 
 #endif

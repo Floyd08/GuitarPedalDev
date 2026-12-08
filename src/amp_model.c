@@ -69,12 +69,27 @@ void pre_amp_init(pre_amp* pre_amp, int sample_rate, int buffer_size) {
 	pre_amp->interstage_lpf = op_new(OP_LOWPASS, 7000, UNITY_GAIN, oversample_rate);
 	pre_amp->bias = 0.15f;
 	pre_amp->bias_precomp = tanhf(pre_amp->bias);
+	pre_amp->dc_blocker = bq_new(HIGHPASS, 20, 0.7071, 0, oversample_rate);
 	
 	pre_amp->oversampling_buffer = calloc( buffer_size * OVERSAMPLING_FACTOR, sizeof(float) );
 	ai_aa_filter_init(&pre_amp->image_filter, OVERSAMPLING_FACTOR, sample_rate);
 	ai_aa_filter_init(&pre_amp->alias_filter, OVERSAMPLING_FACTOR, sample_rate);
 	// pre_amp->image_filter = alias_init(OVERSAMPLING_FACTOR, oversample_rate);
 	// pre_amp->alias_filter = alias_init(OVERSAMPLING_FACTOR, oversample_rate);
+}
+
+void pre_amp_free(pre_amp* pre_amp) {
+
+	tone_stack_free(&pre_amp->tone);
+
+	op_destroy(pre_amp->input_hpf);
+	op_destroy(pre_amp->interstage_hpf);
+	op_destroy(pre_amp->interstage_lpf);
+	bq_destroy(pre_amp->dc_blocker);
+
+	free(pre_amp->oversampling_buffer);
+	ai_aa_filter_free(&pre_amp->image_filter);
+	ai_aa_filter_free(&pre_amp->alias_filter);
 }
 
 void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer_size) {
@@ -105,6 +120,7 @@ void process_pre_amp(pre_amp* pre_amp, float *in_buf, float *out_buf, int buffer
 		sample = sample * pre_amp->drive;
 		sample = sample + pre_amp->bias;
 		sample = tanh_distortion(sample) - pre_amp->bias_precomp;
+		sample = bq_process(pre_amp->dc_blocker, sample);
 		sample = sample * pre_amp->level;
 
 		//sample = bq_process(pre_amp->alias_filter, sample);
@@ -184,6 +200,25 @@ void filter_cab_init(filter_cab* cab, int sample_rate) {
 
 }
 
+void filter_cab_free(filter_cab* cab) {
+
+	bq_destroy(cab->input_hpf);
+	// bq_destroy(cab->bass_res);
+	bq_destroy(cab->breakup_notch);
+	bq_destroy(cab->mid_res);
+	bq_destroy(cab->treble_res);
+	bq_destroy(cab->output_lp1);
+	bq_destroy(cab->output_lp2);
+
+	cab->input_hpf = NULL;
+	// cab->bass_res = NULL;
+	cab->breakup_notch = NULL;
+	cab->mid_res = NULL;
+	cab->treble_res = NULL;
+	cab->output_lp1 = NULL;
+	cab->output_lp2 = NULL;
+}
+
 void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buffer_size) {
 
 	float sample;
@@ -202,6 +237,8 @@ void process_filter_cab(filter_cab* cab, float *in_buf, float *out_buf, int buff
 	}
 }
 
+
+// amp_model, amp_head, amp_cab
 void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 
 	// set up base type
@@ -210,6 +247,8 @@ void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 	base.controls = combo_amp_controls;
 	base.num_controls = COMBO_AMP_NUM_CONTROLS;
 	base.colour = "#FFA500";
+	base.prcs = process_amp_model;
+	base.freedom = amp_model_free;
 
 	// set up sub modules
 	pre_amp pr_amp;
@@ -228,6 +267,13 @@ void amp_model_init(amp_model* a_mod, int sample_rate, int buffer_size) {
 
 }
 
+void amp_model_free(effects_engine* engine) {
+
+	amp_model* a_mod = (amp_model*)engine;
+	pre_amp_free(&a_mod->pr_amp);
+	filter_cab_free(&a_mod->cab);
+}
+
 void process_amp_model(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
 
 	amp_model* a_mod = (amp_model*)engine;
@@ -244,6 +290,8 @@ void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size) {
 	base.controls = amp_head_controls;
 	base.num_controls = AMP_HEAD_NUM_CONTROLS;
 	base.colour = "#FF8C00";
+	base.prcs = process_amp_head;
+	base.freedom = amp_head_free;
 
 	pre_amp pr_amp;
 	pre_amp_init(&pr_amp, sample_rate, buffer_size);
@@ -251,6 +299,12 @@ void amp_head_init(amp_head* a_head, int sample_rate, int buffer_size) {
 	a_head->base = base;
 	a_head->pr_amp = pr_amp;
 	a_head->sample_rate = sample_rate;
+}
+
+void amp_head_free(effects_engine* engine) {
+
+	amp_head* a_head  = (amp_head*)engine;
+	pre_amp_free(&a_head->pr_amp);
 }
 
 void process_amp_head(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
@@ -267,6 +321,8 @@ void amp_cab_init(amp_cab* a_cab, int sample_rate) {
 	base.controls = NULL;
 	base.num_controls = 0;
 	base.colour = "#FF4500";
+	base.prcs = process_amp_cab;
+	base.freedom = amp_cab_free;
 
 	power_amp pw_amp;
 	power_amp_init(&pw_amp, sample_rate);
@@ -279,6 +335,13 @@ void amp_cab_init(amp_cab* a_cab, int sample_rate) {
 
 }
 
+void amp_cab_free(effects_engine* engine) {
+
+	amp_cab* a_cab = (amp_cab*)engine;
+	
+	filter_cab_free(&a_cab->cab);
+}
+
 void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
 
 	amp_cab* a_cab = (amp_cab*)engine;
@@ -286,6 +349,7 @@ void process_amp_cab(effects_engine* engine, float *in_buf, float *out_buf, int 
 	process_power_amp(&a_cab->pw_amp, in_buf, out_buf, buffer_size);
 	process_filter_cab(&a_cab->cab, out_buf, out_buf, buffer_size);
 }
+
 
 // combo amp update functions
 float set_preamp_gain(effects_engine* engine, float gain) {
@@ -364,6 +428,7 @@ float set_preamp_mid_centre(effects_engine* engine, float centre) {
 
 	return new_centre;
 }
+
 
 // amp head update functions
 float set_amp_head_gain(effects_engine* engine, float gain) {

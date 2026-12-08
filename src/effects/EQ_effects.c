@@ -12,16 +12,19 @@ const ControlDef EQ_controls[EQ_NUM_CONTROLS] = {
 	[EQ_CTRL_T_GAIN] = { .name = "eq_t_gain", .label = "Treble", .type = CTRL_KNOB, .row = EQ_ROW_NUM1, .default_value = DFLT_GAIN_SET, .update_func = EQ_update_hsf_gain, .units = "dB"  },					
 	[EQ_CTRL_B_FREQ] = { .name = "eq_b_freq", .label = "Bass Sweep", .type = CTRL_KNOB, .row = EQ_ROW_NUM2, .default_value = DFLT_EQ_LSCF_SET, .update_func = EQ_update_lsf_centre, .units = "Hz" },						
 	[EQ_CTRL_M_FREQ] = { .name = "eq_m_freq", .label = "Mid Sweep", .type = CTRL_KNOB, .row = EQ_ROW_NUM2, .default_value = DFLT_EQ_MPCF_SET, .update_func = EQ_update_mpf_centre, .units = "Hz" },						
-	[EQ_CTRL_T_FREQ] = { .name = "eq_t_freq", .label = "Treble Sweep", .type = CTRL_KNOB, .row = EQ_ROW_NUM2, .default_value = DFLT_EQ_HSCF_SET, .update_func = EQ_update_hsf_centre, .units = "Hz" }					
+	[EQ_CTRL_T_FREQ] = { .name = "eq_t_freq", .label = "Treble Sweep", .type = CTRL_KNOB, .row = EQ_ROW_NUM2, .default_value = DFLT_EQ_HSCF_SET, .update_func = EQ_update_hsf_centre, .units = "Hz" },
+	[EQ_BYPASS] = { .name = "eq_bypass", .label = "Bypass", .type = CTRL_KNOB, .row = EQ_ROW_NUM2, .default_value = OFF, .update_func = EQ_set_bypass, .units = "" }					
 };
 
 void EQ_init(EQ_engine* eq, int sample_rate) {
 
 	effects_engine base;
-	effects_engine_init(&base, "equalization");
+	effects_engine_init(&base, "EQ");
 	base.controls = EQ_controls;
 	base.num_controls = EQ_NUM_CONTROLS;
 	base.colour = "#DAA520";
+	base.prcs = process_EQ;
+	base.freedom = EQ_free;
 
 	eq->base = base;
 	eq->sample_rate = sample_rate;
@@ -44,12 +47,17 @@ void EQ_init(EQ_engine* eq, int sample_rate) {
 	eq->mpf_centre = DFLT_EQ_MPCF;
 	EQ_update_mpf_centre(&eq->base, DFLT_EQ_MPCF_SET);
 
+	eq->base.bypass = OFF;
 }
 
 void process_EQ(effects_engine* engine, float *in_buf, float *out_buf, int buffer_size) {
 	
 	EQ_engine* eq = (EQ_engine*)engine;
 	
+	if (eq->base.bypass == 0) {
+		return;
+	}
+
 	float sample;
 	//float max_abs_val = 0, abs_sample;
 	for (int i = 0; i < buffer_size; i++) {
@@ -141,8 +149,20 @@ float EQ_update_hsf_centre(effects_engine* engine, float treble_centre) {
 	return new_centre_freq;
 }
 
+float EQ_set_bypass(effects_engine* engine, float bypass) {
 
-void EQ_free(EQ_engine* eq) {
+	EQ_engine* eq = (EQ_engine*)engine;
+
+	int new_bypass = (int)bypass;
+	eq->base.bypass = new_bypass;
+
+	return new_bypass;
+}
+
+
+void EQ_free(effects_engine* engine) {
+
+	EQ_engine* eq = (EQ_engine*)engine;
 
 	bq_destroy(eq->lsf);
 	bq_destroy(eq->hsf);

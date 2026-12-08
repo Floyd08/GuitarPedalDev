@@ -333,8 +333,7 @@ void gain_free(effects_engine* engine) {
 
 	for (int i = 0; i < g_engine->num_stages; i++) {
 		gain_stage_free(g_engine->g_stages[i]);
-	}
-	
+	}	
 }
 
 void gain_stage_free(gain_stage* g_stage) {

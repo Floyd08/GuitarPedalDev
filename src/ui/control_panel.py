@@ -36,9 +36,10 @@ import math
 import socket
 import sys
 
-from PySide6.QtCore import QSocketNotifier, Qt, QTimer, Signal
+from PySide6.QtCore import QSize, QSocketNotifier, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QApplication, QDial, QGridLayout, QGroupBox,
+from PySide6.QtWidgets import (QApplication, QDial, QFrame, QGridLayout,
+                               QGroupBox, QScrollArea, QSizePolicy,
                                QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
@@ -84,6 +85,37 @@ class ValueLine(QLabel):
 
 
 # ---------------------------------------------------------------------------
+# Knob sizes. Knobs start at their full size, and shrink (down to the smallest
+# size) when the window is too short for the screen. Below that, the panel
+# scrolls instead.
+# ---------------------------------------------------------------------------
+DIAL_SIZE = 120             # a knob's full size, in pixels
+DIAL_SMALLEST = 50          # the smallest a knob shrinks to before the panel scrolls
+
+# The padding around each control, and inside each outline, in pixels
+# (left, top, right, bottom). Qt's default is 11 on every side, which adds up
+# to more height than the knobs themselves on a panel with many rows.
+CONTROL_MARGINS = (4, 2, 4, 2)
+GROUP_MARGINS = (8, 4, 8, 6)
+CONTROL_SPACING = 2         # the gap between a control's title, dial and readouts
+
+
+class Dial(QDial):
+    """A QDial that asks for DIAL_SIZE, but can be squeezed down to
+    DIAL_SMALLEST when there isn't room."""
+
+    def __init__(self):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def sizeHint(self):
+        return QSize(DIAL_SIZE, DIAL_SIZE)
+
+    def minimumSizeHint(self):
+        return QSize(DIAL_SMALLEST, DIAL_SMALLEST)
+
+
+# ---------------------------------------------------------------------------
 # Widgets. Each takes (label, initial value, units, positions) and has a
 # valueChanged signal that carries a number from 0.0 to 1.0, a value() method,
 # and a set_display(value) method for the real value the effect reports.
@@ -101,12 +133,11 @@ class Knob(QWidget):
         # The dial moves in whole steps from 0 to self.steps. A knob has 100,
         # which is fine enough to feel smooth.
         self.steps = steps
-        self.dial = QDial()
+        self.dial = Dial()
         self.dial.setRange(0, steps)
         self.dial.setPageStep(max(1, steps // 10))      # how far a click beside the handle moves it
         self.dial.setValue(round(initial * steps))
         self.dial.setNotchesVisible(True)
-        self.dial.setMinimumSize(90, 90)
 
         self.title = QLabel(title)
         self.title.setAlignment(Qt.AlignCenter)
@@ -117,7 +148,8 @@ class Knob(QWidget):
         self.display = ValueLine(units, self.trim_value) if units is not None else None
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(*CONTROL_MARGINS)
+        layout.setSpacing(CONTROL_SPACING)
         layout.addWidget(self.title)
         layout.addWidget(self.dial)
         layout.addWidget(self.readout)
@@ -179,7 +211,8 @@ class Switch(QWidget):
         # The stretches above and below keep the switch vertically centred
         # when it sits in a row next to taller knobs.
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(*CONTROL_MARGINS)
+        layout.setSpacing(CONTROL_SPACING)
         layout.addStretch()
         layout.addWidget(self.title)
         layout.addWidget(self.button, alignment=Qt.AlignCenter)
@@ -250,17 +283,14 @@ class ControlGroup(QGroupBox):
 
     def row(self, number):
         """The layout for one row of this set, made the first time it's asked for."""
-        if number not in self.rows:
-            layout = QHBoxLayout()
-            layout.setSpacing(10)              # This is the spacing around each knob, so tweeking this moves them apart or together
-            self.rows[number] = layout
-        return self.rows[number]
-        # return self.rows.setdefault(number, QHBoxLayout())
+        return self.rows.setdefault(number, QHBoxLayout())
 
     def finish(self):
         """Call once every control is added. Stacks the rows top to bottom, in
         row-number order."""
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(*GROUP_MARGINS)
+        layout.setSpacing(CONTROL_SPACING)
         for number in sorted(self.rows):
             layout.addLayout(self.rows[number])
 
@@ -468,8 +498,18 @@ class ControlPanel(QWidget):
         self.status.setAlignment(Qt.AlignCenter)
         self.status.setStyleSheet("color: gray;")
 
+        # The grid sits inside a scroll area. The window is sized to fit the
+        # screen (see fit_to_screen), and the knobs shrink to fit it. Only if
+        # they would have to shrink below DIAL_SMALLEST does a scroll bar appear.
+        self.content = QWidget()
+        self.content.setLayout(self.controls_area)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)        # the grid follows the window's size
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setWidget(self.content)
+
         layout = QVBoxLayout(self)
-        layout.addLayout(self.controls_area)
+        layout.addWidget(self.scroll)
         layout.addWidget(self.status)
 
         # Re-send every value once a second (UDP has no delivery guarantee, and
@@ -529,9 +569,42 @@ class ControlPanel(QWidget):
         host, port = self.addr
         self.status.setText(f"{len(self.controls)} controls from {self.controls_path}"
                             f"  ->  sending to udp://{host}:{port}")
-        self.adjustSize()                 # grow the window to fit the new controls
+        # Size the window once Qt has finished laying out the new controls.
+        QTimer.singleShot(0, self.fit_to_screen)
         self.heartbeat.start(1000)
         self.send_all()
+
+    def fit_to_screen(self):
+        """Make the window as big as its controls want, but no bigger than the
+        free part of the screen (the screen minus the taskbar). Where the window
+        is too small, the knobs shrink. The window is then moved, if needed, so
+        none of it is under the taskbar or off the screen."""
+        screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+
+        # The size the controls want, plus the room around them: the window's
+        # margins, the status line, and a scroll bar's width in case one appears.
+        margins = self.layout().contentsMargins()
+        spacing = self.layout().spacing()
+        bar = self.scroll.verticalScrollBar().sizeHint().width()
+        want_w = self.content.sizeHint().width() + margins.left() + margins.right() + bar
+        want_h = (self.content.sizeHint().height() + margins.top() + margins.bottom()
+                  + spacing + self.status.sizeHint().height())
+
+        # The title bar and borders aren't part of the window's own size. Once
+        # the window is showing, Qt knows how big they are; before that, guess.
+        frame_w = self.frameGeometry().width() - self.width()
+        frame_h = self.frameGeometry().height() - self.height()
+        if frame_h <= 0:
+            frame_w, frame_h = 16, 40
+
+        self.resize(min(want_w, screen.width() - frame_w),
+                    min(want_h, screen.height() - frame_h))
+
+        # Keep the whole window, title bar included, on the free part of the screen.
+        frame = self.frameGeometry()
+        x = min(max(frame.left(), screen.left()), screen.right() - frame.width() + 1)
+        y = min(max(frame.top(), screen.top()), screen.bottom() - frame.height() + 1)
+        self.move(max(x, screen.left()), max(y, screen.top()))
 
     def add_control(self, row, spec):
         widget = WIDGETS[spec["type"]](spec["label"], spec["default"], spec["units"],

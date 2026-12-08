@@ -42,7 +42,6 @@ typedef struct {
 	float rate;							// In Hz
 	float depth;						// in dB
 	float wet;							// straight control factor
-	float bypass;
 	int sample_rate;
 
 } tremolo_amplitude_engine;
@@ -57,7 +56,6 @@ typedef struct {
 	float rate;							// In Hz
 	float depth;						// in dB
 	float wet;							// straight control factor
-	float bypass;
 	int sample_rate;
 
 } harmonic_trem_amplitude_engine;
@@ -65,10 +63,12 @@ typedef struct {
 // classic tremolo functions
 void tremolo_amplitude_init(tremolo_amplitude_engine* a_engine, int sample_rate);
 void process_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void tremolo_free(effects_engine* engine);
 
 // harmonic tremolo functions
 void harmonic_tremolo_amplitude_init(harmonic_trem_amplitude_engine* a_engine, int sample_rate);
 void process_harmonic_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size);
+void harmonic_tremolo_free(effects_engine* engine);
 
 // classic tremollo control functions
 float set_tremolo_rate(effects_engine* engine, float rate);

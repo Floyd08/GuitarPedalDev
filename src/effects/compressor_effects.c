@@ -21,6 +21,8 @@ void compressor_init(compressor_engine* c_engine, int sample_rate) {
 	base.controls = compressor_controls;
 	base.num_controls = COMP_NUM_CONTROLS;
 	base.colour = "#C0C0C0";
+	base.prcs = process_compressor;
+	base.freedom = compressor_free;
 	c_engine->base = base;
 
 	// envelope_follower_init(&c_engine->e_fol, DFLT_COMP_ATCK, DFLT_COMP_RLSE, sample_rate);
@@ -39,7 +41,7 @@ void process_compressor(effects_engine* engine, float *in_buf, float *out_buf, i
 	
 	compressor_engine* c_engine = (compressor_engine*)engine;
 
-	if (c_engine->bypass == 0) {
+	if (c_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -145,7 +147,13 @@ float set_comp_bypass(effects_engine* engine, float bypass) {
 	compressor_engine* c_engine = (compressor_engine*)engine;
 
 	int new_bypass = (int)bypass;
-	c_engine->bypass = new_bypass;
+	// c_engine->bypass = new_bypass;
+	c_engine->base.bypass = new_bypass;
 
 	return new_bypass;
+}
+
+void compressor_free(effects_engine* engine) {
+	(void) engine;
+	// compressor has no memory that needs to be freed, so this is a placeholder for the effects_registry
 }

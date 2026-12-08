@@ -23,8 +23,18 @@ int main(int argc, char *argv[]) {
 
 	int process_err;
 
+	if (argc == 2 && strcmp(argv[1], "--list") == 0) {
+		
+		for (int i = 0; i < fx_registry_count; i++) {
+        	
+			printf("%s\n", fx_registry[i].name);
+    	}
+		return 0;
+	}
+	
+
 	if (argc != 4) {
-        fprintf(stderr, "usage: render <input.wav> <output.wav> <effect>\n");
+        fprintf(stderr, "usage: render <input.wav> <output.wav> <effect> | render --list\n");
         return 2;
     }
 	const char* input_path = argv[1];

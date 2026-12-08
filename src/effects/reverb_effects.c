@@ -25,6 +25,8 @@ void series_ap_reverb_engine_init(series_ap_reverb_engine* r_engine, int sample_
 	base.controls = series_ap_reverb_controls;
 	base.num_controls = S5_RVRB_NUM_CONTROLS;
 	base.colour = "#87CEEB";
+	base.prcs = process_series_ap_reverb;
+	base.freedom = series_ap_reverb_free;
 	r_engine->base = base;
 
 	allpass_init(&r_engine->ap_array[4], SERIES_AP_5_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
@@ -36,14 +38,23 @@ void series_ap_reverb_engine_init(series_ap_reverb_engine* r_engine, int sample_
 	set_sap_rvrb_decay(&r_engine->base, DFLT_VERB_GAIN);
 	set_sap_rvrb_wet_mix(&r_engine->base, DFLT_VERB_WET);
 
-	r_engine->bypass = OFF;
+	r_engine->base.bypass = OFF;
+}
+
+void series_ap_reverb_free(effects_engine* engine) {
+
+	series_ap_reverb_engine* r_engine = (series_ap_reverb_engine*)engine;
+
+	for (int i = 0; i < SERIES_AP_NUM_ALLPASS; i++) {
+		allpass_free(&r_engine->ap_array[i]);
+	}
 }
 
 void process_series_ap_reverb(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {
 
 	series_ap_reverb_engine* r_engine = (series_ap_reverb_engine*)engine;
 
-	if (r_engine->bypass == 0) {
+	if (r_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -94,7 +105,7 @@ float set_sap_rvrb_bypass(effects_engine* engine, float bypass) {
 	series_ap_reverb_engine* r_engine = (series_ap_reverb_engine*)engine;
 
 	int new_bypass = (int)bypass;
-	r_engine->bypass = new_bypass;
+	r_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }
@@ -107,6 +118,8 @@ void freeverb_reverb_engine_init(freeverb_reverb_engine* r_engine, int sample_ra
 	base.controls = freeverb_reverb_controls;
 	base.num_controls = FREEVERB_NUM_CONTROLS;
 	base.colour = "#0000FF";
+	base.prcs = process_freeverb;
+	base.freedom = freverb_reverb_free;
 	r_engine->base = base;
 
 	r_engine->sample_rate = sample_rate;
@@ -129,14 +142,29 @@ void freeverb_reverb_engine_init(freeverb_reverb_engine* r_engine, int sample_ra
 	set_freeverb_lpf_freq(&r_engine->base, DFLT_LPF_SET);
 	set_freeverb_wet_mix(&r_engine->base, DFLT_VERB_WET);
 
-	r_engine->bypass = OFF;
+	r_engine->base.bypass = OFF;
+}
+
+void freverb_reverb_free(effects_engine* engine) {
+
+	freeverb_reverb_engine* r_engine = (freeverb_reverb_engine*)engine;
+
+	for (int i = 0; i < FREEVERB_NUM_COMBS; i++) {
+
+		verb_comb_free(&r_engine->comb_array[i]);
+	}
+
+	for (int i = 0; i < FREEVERB_NUM_ALLPASS; i++) {
+
+		allpass_free(&r_engine->ap_array[i]);
+	}
 }
 
 void process_freeverb(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {
 
 	freeverb_reverb_engine* r_engine = (freeverb_reverb_engine*)engine;
 
-	if (r_engine->bypass == 0) {
+	if (r_engine->base.bypass == 0) {
 		return;
 	}
 
@@ -218,7 +246,7 @@ float set_freeverb_bypass(effects_engine* engine, float bypass) {
 	freeverb_reverb_engine* r_engine = (freeverb_reverb_engine*)engine;
 
 	int new_bypass = (int)bypass;
-	r_engine->bypass = new_bypass;
+	r_engine->base.bypass = new_bypass;
 
 	return new_bypass;
 }

@@ -393,6 +393,14 @@ void ai_aa_filter_init(ai_aa_filter* filter, int oversample_rate, int sample_rat
 	
 }
 
+void ai_aa_filter_free(ai_aa_filter* filter) {
+
+	for(int i = 0; i < NUM_AIAA_FILTERS; i++) {
+	
+		bq_destroy(filter->filters[i]);
+	}
+}
+
 float process_aiaa_filter(ai_aa_filter* filter, float sample) {
 
 	for (int i = 0; i < filter->num_filters; i++) {
