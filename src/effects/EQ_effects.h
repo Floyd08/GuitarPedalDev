@@ -70,6 +70,6 @@ float EQ_update_hsf_centre(effects_engine* engine, float new_gain);
 
 float EQ_set_bypass(effects_engine* engine, float bypass);
 
-void EQ_free(EQ_engine* eq);
+void EQ_free(effects_engine* engine);
 
 #endif

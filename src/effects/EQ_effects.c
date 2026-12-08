@@ -160,7 +160,9 @@ float EQ_set_bypass(effects_engine* engine, float bypass) {
 }
 
 
-void EQ_free(EQ_engine* eq) {
+void EQ_free(effects_engine* engine) {
+
+	EQ_engine* eq = (EQ_engine*)engine;
 
 	bq_destroy(eq->lsf);
 	bq_destroy(eq->hsf);
