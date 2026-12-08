@@ -19,7 +19,7 @@ const ControlDef EQ_controls[EQ_NUM_CONTROLS] = {
 void EQ_init(EQ_engine* eq, int sample_rate) {
 
 	effects_engine base;
-	effects_engine_init(&base, "equalization");
+	effects_engine_init(&base, "EQ");
 	base.controls = EQ_controls;
 	base.num_controls = EQ_NUM_CONTROLS;
 	base.colour = "#DAA520";
