@@ -68,6 +68,8 @@ float EQ_update_lsf_centre(effects_engine* engine, float new_gain);
 float EQ_update_mpf_centre(effects_engine* engine, float new_gain);
 float EQ_update_hsf_centre(effects_engine* engine, float new_gain);
 
+float EQ_set_bypass(effects_engine* engine, float bypass);
+
 void EQ_free(EQ_engine* eq);
 
 #endif
