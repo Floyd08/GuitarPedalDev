@@ -32,6 +32,8 @@ void tremolo_amplitude_init(tremolo_amplitude_engine* a_engine, int sample_rate)
 	a_engine->depth = DFLT_TRM_DEPTH;
 	a_engine->wet = DFLT_TRM_WET_SET;
 	a_engine->sample_rate = sample_rate;
+
+	a_engine->base.bypass = OFF;
 }
 
 void process_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {
@@ -86,6 +88,8 @@ void harmonic_tremolo_amplitude_init(harmonic_trem_amplitude_engine* a_engine, i
 	a_engine->depth = DFLT_TRM_DEPTH;
 	a_engine->wet = DFLT_TRM_WET_SET;
 	a_engine->sample_rate = sample_rate;
+
+	a_engine->base.bypass = OFF;
 }
 
 void process_harmonic_tremolo(effects_engine* engine, float* in_buf, float* out_buf, int buffer_size) {

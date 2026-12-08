@@ -33,6 +33,7 @@ enum {
 	EQ_CTRL_B_FREQ,						// Bass freq sweep control
 	EQ_CTRL_M_FREQ,						// Bass freq sweep control
 	EQ_CTRL_T_FREQ,						// Bass freq sweep control
+	EQ_BYPASS,
 	EQ_NUM_CONTROLS
 };
 extern const ControlDef EQ_controls[EQ_NUM_CONTROLS];
