@@ -23,8 +23,10 @@ left. The outline and the label share the set's colour.
 If controls.json doesn't exist yet, the panel waits and checks once a second, so
 you can start the panel and the effect program in either order.
 
-Requires: PySide6
+Runs on Windows, macOS and Linux.
+Requires: PySide6 (pip install PySide6)
 Run:      python control_panel.py [--controls controls.json] [--host 127.0.0.1] [--port 9001]
+          (on macOS and Linux the command is usually python3)
 
 (The default controls.json is looked for in the folder you run this from, which
 is also where the effect program writes it if you run that from the same folder.
@@ -478,10 +480,15 @@ class ControlPanel(QWidget):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # Bind to any free port now, so we can receive replies before the first
         # send (on Windows, recvfrom on an unbound socket is an error).
-        self.sock.bind(("", 0))
+        # When the effect is on this computer, bind to the loopback address
+        # only. Binding to every network interface can make the macOS and
+        # Windows firewalls ask whether Python may accept connections.
+        local = host in ("127.0.0.1", "localhost")
+        self.sock.bind(("127.0.0.1" if local else "", 0))
         self.sock.setblocking(False)
         # On Windows, sending to an effect that isn't running makes the next
-        # recvfrom fail with "connection reset". Turn that off where possible.
+        # recvfrom fail with "connection reset". Turn that off. macOS and Linux
+        # don't do this, and don't have the setting.
         if hasattr(socket, "SIO_UDP_CONNRESET"):
             self.sock.ioctl(socket.SIO_UDP_CONNRESET, False)
         # Qt calls receive() whenever a reply is waiting, so nothing blocks the UI.

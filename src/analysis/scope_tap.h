@@ -21,6 +21,9 @@
 // input. The generator itself lives in test_signals.c. This module only carries the panel's
 // commands to it, and switches it off if the panel goes quiet or the sender stops.
 
+// Builds on Windows, macOS and Linux. On Windows, link ws2_32 (-lws2_32 with MinGW).
+// On macOS and Linux, build with -pthread.
+
 #define SCOPE_PORT              9000            // The UDP port the scope panel listens on
 #define SCOPE_NUM_CHANNELS      2               // How many traces the scope can show
 
@@ -80,7 +83,9 @@ void scope_write(int channel, const float *samples, int count);
 // THE WIRE FORMAT
 //
 // Each datagram carries a block of samples from ONE channel: a 24 byte header, then the
-// samples. Everything is little-endian (the byte order of x86, so it is copied as-is).
+// samples. Everything is little-endian: the byte order of x86 and ARM, so of Windows, every
+// Mac and nearly every Linux machine, and the values are copied as-is. (scope_tap.c refuses to
+// build on a big-endian machine.)
 //
 //     offset  size  field
 //     0       4     "SCP1"         marks this as a scope packet (and its version)

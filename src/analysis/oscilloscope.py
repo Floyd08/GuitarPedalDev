@@ -82,8 +82,10 @@ The measurements themselves (finding the tone, THD, aliases) are in
 spectrum.py, which must be in the same folder as this file. It is plain numpy,
 so a measurement script can import it too and get the same numbers.
 
-Requires: PySide6, numpy
+Runs on Windows, macOS and Linux. (On a Mac keyboard, F2 may need Fn held down.)
+Requires: PySide6, numpy (pip install PySide6 numpy)
 Run:      python oscilloscope.py [--host 127.0.0.1] [--port 9000] [--fps 40] [--spectrum]
+          (on macOS and Linux the command is usually python3)
 """
 import argparse
 import functools
@@ -100,10 +102,11 @@ from PySide6.QtGui import (QColor, QImage, QKeySequence, QLinearGradient,
                            QPainter, QPalette, QPen, QPolygonF, QShortcut,
                            qRgb)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
-                               QDoubleSpinBox, QFormLayout, QGridLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QMessageBox,
-                               QPushButton, QSpinBox, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QDoubleSpinBox, QFormLayout, QFrame,
+                               QGridLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QMessageBox, QPushButton, QScrollArea,
+                               QSpinBox, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
 import spectrum                         # the measurement maths, in spectrum.py next to this file
 
@@ -1597,13 +1600,20 @@ class Oscilloscope(QWidget):
         # just takes whatever has arrived since it last looked.
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # Room for about a second of packets, in case the window is busy
-        # (being dragged, say) and can't read for a moment.
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        # (being dragged, say) and can't read for a moment. This is a request:
+        # Linux quietly caps it at net.core.rmem_max (usually about 200 KB,
+        # so a quarter of a second), and macOS refuses a size above its limit,
+        # in which case the default is kept. Either way the scope still works;
+        # a long stall just shows up as missing samples in the status line.
+        try:
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        except OSError:
+            pass
         self.sock.bind((host, port))    # raises OSError if the port is in use
         self.sock.setblocking(False)
         # On Windows, sending a command to an effect program that has gone
-        # makes the next receive fail with "connection reset". Turn that off
-        # where possible.
+        # makes the next receive fail with "connection reset". Turn that off.
+        # macOS and Linux don't do this, and don't have the setting.
         if hasattr(socket, "SIO_UDP_CONNRESET"):
             self.sock.ioctl(socket.SIO_UDP_CONNRESET, False)
         self.packet = bytearray(65536)  # the largest a UDP datagram can be
@@ -1650,10 +1660,22 @@ class Oscilloscope(QWidget):
         self.pages.addWidget(scope_page)
         self.pages.addWidget(spectrum_page)
 
+        # The controls scroll if the window is too short to show them all (on
+        # a laptop screen, say). With room to spare it looks no different. It
+        # never scrolls sideways, so it is kept wide enough for the controls
+        # plus a scroll bar.
+        controls = QScrollArea()
+        controls.setWidget(self.pages)
+        controls.setWidgetResizable(True)
+        controls.setFrameShape(QFrame.NoFrame)
+        controls.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        controls.setMinimumWidth(self.pages.minimumSizeHint().width()
+                                 + controls.verticalScrollBar().sizeHint().width())
+
         side = QVBoxLayout()
         side.addLayout(self.build_buttons())
         side.addLayout(self.build_show_row())
-        side.addWidget(self.pages, 1)
+        side.addWidget(controls, 1)
         side.addWidget(self.build_test_signal())
 
         self.status = QLabel()
@@ -2325,7 +2347,10 @@ def main():
         sys.exit(1)
     if args.spectrum:
         scope.set_view(True)
-    scope.resize(1180, 760)
+    # 1180 x 760, or less on a smaller screen. "available" leaves out the
+    # taskbar, the Dock or the menu bar, and 40 leaves room for the title bar.
+    available = scope.screen().availableGeometry()
+    scope.resize(min(1180, available.width()), min(760, available.height() - 40))
     scope.show()
     sys.exit(app.exec())
 

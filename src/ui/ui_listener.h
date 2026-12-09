@@ -6,6 +6,9 @@
 
 #define MAX_CONTROLS 64             // the most controls that can be registered, across all modules
 
+// Builds on Windows, macOS and Linux. On Windows, link ws2_32 (-lws2_32 with MinGW).
+// On macOS and Linux, build with -pthread.
+
 extern param_update update_funcs[MAX_CONTROLS];
 extern effects_engine* e_points[MAX_CONTROLS];
 
@@ -26,9 +29,11 @@ extern effects_engine* e_points[MAX_CONTROLS];
 //     stop_control_listener();
 
 // Adds a module's controls to the listener's combined list.
-// Returns 0, or -1 if nothing was registered (the reason is printed to stderr). It fails if:
+// Returns 0, or -1 if nothing was registered (the reason is printed to stderr).
+// An engine with no controls (num_controls is 0) is allowed: nothing is registered, and it
+// returns 0. It fails if:
 //   - the listener has already started
-//   - the table is NULL, empty, or would exceed MAX_CONTROLS
+//   - the table is NULL, num_controls is negative, or the table would exceed MAX_CONTROLS
 //   - a name is empty, longer than 15 characters, or contains a space
 //   - a name is already used, by this table or an earlier one (names are the key on the wire)
 //   - a row is negative, or a default value is outside 0.0 to 1.0
