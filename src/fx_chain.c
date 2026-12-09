@@ -13,13 +13,19 @@ void fx_chain_init(fx_chain* chain) {
 
 void fx_chain_free(fx_chain* chain) {
 
+	effects_engine* engine;
     free_func freedom;
     int m_num = chain->module_count;
 
     for (int i = 0; i < m_num; i++) {
 
-        freedom = chain->slots->engine->freedom;
-        freedom(chain->slots->engine);
+		engine = chain->slots[i].engine;
+        freedom = chain->slots[i].engine->freedom;
+        freedom(engine);
+		free(engine);
+
+		chain->slots[i].engine = NULL;
+        chain->slots[i].process_func = NULL;
     }
 	chain->module_count = 0;
 }
