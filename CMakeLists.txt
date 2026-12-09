@@ -79,11 +79,17 @@ target_sources(test_metrics PRIVATE src/tests/test_metrics.c)
 target_link_libraries(test_metrics PRIVATE unity::framework metrics)
 target_compile_options(test_metrics PRIVATE -Wall -Wextra)
 
+add_executable(test_fx_chain)
+target_sources(test_fx_chain PRIVATE src/tests/test_fx_chain.c)
+target_link_libraries(test_fx_chain PRIVATE unity::framework fx_core)
+target_compile_options(test_fx_chain PRIVATE -Wall -Wextra)
+
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
 add_test(NAME render_gain_effect COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
 				${CMAKE_CURRENT_BINARY_DIR}/gain_effect_test.wav distortion)
 add_test(NAME test_metrics COMMAND test_metrics)
+add_test(NAME test_fx_chain COMMAND test_fx_chain)
 
 
 # --- Windows host machine: PA + ASIO + Winsock ---
