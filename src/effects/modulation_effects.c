@@ -241,9 +241,14 @@ void flanger_free(effects_engine* engine) {
 }
 
 void phaser_free(effects_engine* engine) {
-	(void) engine;
-	// phaser_modulation_engine* m_engine = (phaser_modulation_engine*) engine;
-	// phaser_modulation_engine has nothing that needs to be freed, so for now this is a placeholder, for the effects registry
+
+	phaser_modulation_engine* m_engine = (phaser_modulation_engine*) engine;
+
+	for(int i = 0; i < m_engine->phs_num_filters; i++) {
+
+		op_destroy(m_engine->apf_array[i]);
+	}
+	
 }
 
 // update functions for Chorus
