@@ -9,8 +9,8 @@
 // Builds on Windows, macOS and Linux. Its sockets, thread and clock come from platform.c,
 // so build and link that too (see platform.h for the link flags each system needs).
 
-extern param_update update_funcs[MAX_CONTROLS];
-extern effects_engine* e_points[MAX_CONTROLS];
+extern param_update update_funcs[MAX_CONTROLS];				// defined in pedal_processor.c
+extern effects_engine* e_points[MAX_CONTROLS];				
 
 // HOW TO USE
 //
