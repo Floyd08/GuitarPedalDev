@@ -61,11 +61,26 @@ jobs:
     steps:
       - checkout
       - run:
+          name: Fetch the ASIO SDK
+          # PortAudio looks for a folder matching asiosdk*, and on Linux that's case-sensitive,
+          # but Steinberg's zip unpacks to ASIOSDK. So unpack it here under a lowercase name.
+          command: |
+            mkdir -p ~/asio && cd ~/asio
+            python3 -c "import urllib.request; urllib.request.urlretrieve('https://www.steinberg.net/asiosdk', 'asiosdk.zip')"
+            cmake -E tar xf asiosdk.zip && rm asiosdk.zip
+            sdk=$(dirname "$(dirname "$(find . -path '*/common/asio.h' | head -n 1)")")
+            mv "$sdk" asiosdk
+      - run:
           name: Configure (cross-compiling for Windows)
-          command: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
+          command: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_PREFIX_PATH=$HOME/asio
       - run:
           name: Build
           command: cmake --build build-win -j2
+      - run:
+          name: Check ASIO support was built in
+          command: |
+            x86_64-w64-mingw32-nm build-win/_deps/portaudio-build/libportaudio.a | grep ' T PaAsio_Initialize' > /dev/null \
+              || { echo "PortAudio was built without ASIO"; exit 1; }
       - store_artifacts:
           path: build-win/pedal_processor.exe
 
