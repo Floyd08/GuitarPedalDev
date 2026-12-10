@@ -2349,7 +2349,8 @@ def main():
         scope.set_view(True)
     # 1180 x 760, or less on a smaller screen. "available" leaves out the
     # taskbar, the Dock or the menu bar, and 40 leaves room for the title bar.
-    available = scope.screen().availableGeometry()
+    # (Not scope.screen(): the Oscilloscope's own "screen" is its ScopeScreen.)
+    available = app.primaryScreen().availableGeometry()
     scope.resize(min(1180, available.width()), min(760, available.height() - 40))
     scope.show()
     sys.exit(app.exec())

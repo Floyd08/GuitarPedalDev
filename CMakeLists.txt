@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.25)
 project(GuitarPedalDev LANGUAGES C CXX)
 
 
@@ -31,6 +31,31 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(dr_libs)
 
+if(WIN32)
+	
+	set(PA_USE_WASAPI OFF CACHE BOOL "" FORCE)						# turn off any protocol other than ASIO, to make sure we use it
+	set(PA_USE_WDMKS OFF CACHE BOOL "" FORCE)						# testing showed ASIO is by far faster for live Audio
+	set(PA_USE_DS OFF CACHE BOOL "" FORCE)
+	set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
+	set(PA_USE_WDMKS_DEVICE_INFO OFF CACHE BOOL "" FORCE)			#without WDMKS, the standard device info won't compile
+
+elseif(LINUX)														# Linux.
+
+	set(PA_USE_JACK ON CACHE BOOL "" FORCE)
+
+endif()
+
+set(PA_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+#for linux later set(PA_USE_OSS OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+	portaudio
+	GIT_REPOSITORY https://github.com/PortAudio/portaudio
+	GIT_TAG e8138474e338f545361065776a30878022c26106			# checked last on: 2026-11-25
+)
+FetchContent_MakeAvailable(portaudio)
+
+option(BUILD_HOST_APP "Build pedal_processor" ${WIN32})
 
 enable_testing()
 
@@ -84,6 +109,19 @@ target_sources(test_fx_chain PRIVATE src/tests/test_fx_chain.c)
 target_link_libraries(test_fx_chain PRIVATE unity::framework fx_core)
 target_compile_options(test_fx_chain PRIVATE -Wall -Wextra)
 
+add_executable(pedal_processor)
+target_sources(pedal_processor PRIVATE src/pedal_processor.c src/ui/ui_listener.c src/analysis/scope_tap.c src/analysis/metrics_reporter.c)
+target_include_directories(pedal_processor PRIVATE src src/ui src/analysis)
+target_link_libraries(pedal_processor PRIVATE dsp_lib fx_core metrics portaudio)
+if (WIN32)
+	target_link_libraries(pedal_processor PRIVATE ws2_32)
+else(LINUX)
+	set(THREAD_PREFER_PTHREAD_FLAG ON)
+	find_package(Threads REQUIRED)
+	target_link_libraries(pedal_processor PRIVATE Threads::Threads)
+endif()
+target_compile_options(pedal_processor PRIVATE -Wall -Wextra)
+
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
 add_test(NAME render_gain_effect COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
@@ -92,30 +130,7 @@ add_test(NAME test_metrics COMMAND test_metrics)
 add_test(NAME test_fx_chain COMMAND test_fx_chain)
 
 
-# --- Windows host machine: PA + ASIO + Winsock ---
-if(WIN32)
-	
-	set(PA_USE_WASAPI OFF CACHE BOOL "" FORCE)						# turn off any protocol other than ASIO, to make sure we use it
-	set(PA_USE_WDMKS OFF CACHE BOOL "" FORCE)						# testing showed ASIO is by far faster for live Audio
-	set(PA_USE_DS OFF CACHE BOOL "" FORCE)
-	set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
-	set(PA_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-	set(PA_USE_WDMKS_DEVICE_INFO OFF CACHE BOOL "" FORCE)			#without WDMKS, the standard device info won't compile
-
-	FetchContent_Declare(
-		portaudio
-		GIT_REPOSITORY https://github.com/PortAudio/portaudio
-		GIT_TAG e8138474e338f545361065776a30878022c26106			# checked last on: 2026-11-25
-	)
-	FetchContent_MakeAvailable(portaudio)
-
-	add_executable(pedal_processor)
-	target_sources(pedal_processor PRIVATE src/pedal_processor.c src/ui/ui_listener.c src/analysis/scope_tap.c src/analysis/metrics_reporter.c)
-	target_include_directories(pedal_processor PRIVATE src src/ui src/analysis)
-	target_link_libraries(pedal_processor PRIVATE dsp_lib fx_core metrics portaudio ws2_32)
-	target_compile_options(pedal_processor PRIVATE -Wall -Wextra)
-
-	set(PY_SCRIPTS src/ui/control_panel.py src/analysis/spectrum.py src/analysis/oscilloscope.py)
+set(PY_SCRIPTS src/ui/control_panel.py src/analysis/spectrum.py src/analysis/oscilloscope.py)
 	set(PY_COPIES "")
 	foreach(script IN LISTS PY_SCRIPTS)
 		get_filename_component(name ${script} NAME)          # e.g. spectrum.py
@@ -128,6 +143,9 @@ if(WIN32)
 		list(APPEND PY_COPIES "${dst}")
 	endforeach()
 	add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
+
+# --- Windows host machine: PA + ASIO + Winsock ---
+if(WIN32)
 
 	if(MINGW)
 		#target_link_options(pedal_processor PRIVATE -static-libgcc -static-libstdc++)

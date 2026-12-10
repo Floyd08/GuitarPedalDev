@@ -26,6 +26,7 @@ pedal_processor.exe
 build/
 build-asan/
 build-docker/
+build-linux/
 __pycache__/
 *.pyc
 Makefile.passthrough
