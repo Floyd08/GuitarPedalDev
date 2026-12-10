@@ -51,6 +51,8 @@ jobs:
   platform-build-windows:
     docker:
       - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
+    environment:
+      LANG: C.UTF-8          # the ASIO SDK zip has non-ASCII file names
     steps:
       - checkout
       - run:
