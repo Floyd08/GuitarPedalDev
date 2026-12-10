@@ -4,7 +4,8 @@ project(GuitarPedalDev LANGUAGES C CXX)
 
 # --- options
 option(ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehavourSanitizer" OFF)
-option(BUILD_HOST_APP "Build pedal_processor" ${WIN32})			# detects the OS. Switches on for Windows, off for everything else
+option(BUILD_HOST_APP "Build pedal_processor" ON)
+#option(BUILD_HOST_APP "Build pedal_processor" ${WIN32})			# detects the OS. Switches on for Windows, off for everything else
 
 if(ENABLE_SANITIZERS AND MINGW)
     message(FATAL_ERROR "Sanitizers aren't supported with MinGW; use the Linux CI build or WSL")

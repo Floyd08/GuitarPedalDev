@@ -48,6 +48,8 @@ callback_metrics metrics;
 
 static int callback(const void *input, void *output, unsigned long frame_count, const PaStreamCallbackTimeInfo *time_info, PaStreamCallbackFlags status_flags, void *user_data) {
     
+    (void) frame_count; (void) time_info;
+
     uint64_t start_us = plat_now_us();
 
     // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
@@ -339,7 +341,7 @@ int main(int argc, char *argv[]) {
     const PaStreamInfo *stream_info = Pa_GetStreamInfo(stream);
     const PaHostApiInfo* api_info = Pa_GetHostApiInfo(Pa_GetDeviceInfo(m2_in)->hostApi);
 
-    printf("Using %s Actual input latency: %.4f s, output latency: %.4f s\n", api_info->name, stream_info->inputLatency, stream_info->outputLatency);
+    printf("Using %s. Actual input latency: %.4f s, output latency: %.4f s\n", api_info->name, stream_info->inputLatency, stream_info->outputLatency);
     printf("Passing audio straight through. Press Enter to stop.\n");
     getchar();
 
@@ -375,6 +377,9 @@ static PaHostApiTypeId get_host_api(void) {
             return paALSA;
         }
         return paJACK;
+    
+    #else
+        #error "No audio host API chosen for this operating system"
 
     #endif
 }
