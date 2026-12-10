@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   build-and-test:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     steps:
       - checkout
       # - run:
@@ -13,8 +13,13 @@ jobs:
           name: Configure
           command: cmake -S . -B build
       - run:
+          name: Check Linux audio support was configured
+          command: |
+            grep -q '^PA_USE_ALSA:BOOL=ON' build/CMakeCache.txt || { echo "PortAudio was configured without ALSA"; exit 1; }
+            grep -q '^PA_USE_JACK:BOOL=ON' build/CMakeCache.txt || { echo "PortAudio was configured without JACK"; exit 1; }
+      - run:
           name: Build
-          command: cmake --build build
+          command: cmake --build build -j2
       - run:
           name: Test
           command: |
@@ -25,7 +30,7 @@ jobs:
   
   sanitize-build-and-test:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     environment:
       ASAN_OPTIONS: detect_leaks=1
     steps:
@@ -38,7 +43,7 @@ jobs:
           command: cmake -S . -B build-asan -DENABLE_SANITIZERS=ON
       - run:
           name: Build
-          command: cmake --build build-asan
+          command: cmake --build build-asan -j2
       - run:
           name: Test
           command: |
@@ -47,9 +52,51 @@ jobs:
       - store_test_results:
           path: ~/test-results
   
+  # no ctest: these are Windows .exe files, and this is a Linux container
+  platform-build-windows:
+    docker:
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
+    environment:
+      LANG: C.UTF-8          # the ASIO SDK zip has non-ASCII file names
+    steps:
+      - checkout
+      - run:
+          name: Configure (cross-compiling for Windows)
+          command: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
+      - run:
+          name: Build
+          command: cmake --build build-win -j2
+      - store_artifacts:
+          path: build-win/pedal_processor.exe
+
+  platform-build-macOS:
+    macos:
+      xcode: "27.3"
+    resource_class: m4pro.medium
+    environment:
+      HOMEBREW_NO_AUTO_UPDATE: 1      # skip Homebrew's slow self-update
+    steps:
+      - checkout
+      - run:
+          name: Install CMake
+          command: brew install cmake   # quick no-op if the image already has it
+      - run:
+          name: Configure
+          command: cmake -S . -B build-mac
+      - run:
+          name: Build
+          command: cmake --build build-mac -j4
+      - run:
+          name: Test
+          command: |
+            mkdir -p ~/test-results
+            ctest --test-dir build-mac --output-on-failure --output-junit ~/test-results/ctest.xml
+      - store_test_results:
+          path: ~/test-results
+
   measure:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     steps:
       - checkout
       # - run:
@@ -58,8 +105,8 @@ jobs:
       - run:
           name: Build the renderer
           command: |
-            cmake -S . -B build
-            cmake --build build --target render
+            cmake -S . -B build -DBUILD_HOST_APP=OFF
+            cmake --build build --target render -j2
       # - run:
       #     name: Install Python dependencies
       #     command: pip install -r requirements.txt
@@ -125,6 +172,11 @@ workflows:
     jobs:
       - build-and-test
       - sanitize-build-and-test
+      - platform-build-windows
+      - platform-build-macOS:
+          filters:
+            branches:
+              only: main
       - measure:
           requires:
           - build-and-test
@@ -134,6 +186,8 @@ workflows:
           - build-and-test
           - sanitize-build-and-test
           - measure
+          - platform-build-windows
+          - platform-build-macOS
           filters:
             branches:
               only: main

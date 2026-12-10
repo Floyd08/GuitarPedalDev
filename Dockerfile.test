@@ -1,5 +1,5 @@
 # ---- Stage 1: build the tests with the full toolchain
-FROM ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824 AS build
+FROM ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e AS build
 WORKDIR /src
 # COPY what CMake needs to build the tests: CMakeLists.txt and the source folders
 COPY CMakeLists.txt .
