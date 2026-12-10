@@ -21,8 +21,8 @@
 // input. The generator itself lives in test_signals.c. This module only carries the panel's
 // commands to it, and switches it off if the panel goes quiet or the sender stops.
 
-// Builds on Windows, macOS and Linux. On Windows, link ws2_32 (-lws2_32 with MinGW).
-// On macOS and Linux, build with -pthread.
+// Builds on Windows, macOS and Linux. Its socket, thread and clock come from platform.c, so
+// build and link that too (see platform.h for the link flags each system needs).
 
 #define SCOPE_PORT              9000            // The UDP port the scope panel listens on
 #define SCOPE_NUM_CHANNELS      2               // How many traces the scope can show

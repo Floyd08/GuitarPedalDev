@@ -1,16 +1,18 @@
+// Builds on Windows, macOS and Linux. Its socket, thread and sleeping come from platform.c,
+// so this file is the same everywhere.
+
 #include <stdio.h>
 #include <string.h>
 #include <stdatomic.h>
-#include <windows.h>
 #include "metrics_reporter.h"
+#include "platform.h"
 
-static DWORD WINAPI metrics_reporter_thread(LPVOID arg);
-static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst);
-static void metrics_setup_failure(void);
+static void metrics_reporter_thread(void* arg);
+static int compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst);
 
-static SOCKET g_metrics_sock = INVALID_SOCKET;
-static HANDLE g_metrics_thread = NULL;
-static struct sockaddr_in g_metrics_addr;
+static plat_socket g_metrics_sock = PLAT_BAD_SOCKET;
+static plat_thread* g_metrics_thread = NULL;      // NULL while the reporter isn't running
+static plat_addr g_metrics_addr;                  // where the telemetry goes (127.0.0.1, METRICS_PORT)
 static _Atomic int g_metrics_reporting = 0;
 
 // starts the telemetry thread
@@ -20,29 +22,25 @@ int start_metrics_reporter(callback_metrics* metrics) {
 		return 0;
 	}
 
-	WSADATA wsa;
-	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-		return -1;
-	}
-	g_metrics_sock = socket(AF_INET, SOCK_DGRAM, 0);
-	if (g_metrics_sock == INVALID_SOCKET) {
-		metrics_setup_failure();
+	// A socket on this computer (127.0.0.1), on any free port. It only sends, so the port
+	// it sends from doesn't matter
+	g_metrics_sock = plat_udp_open(0);
+	if (g_metrics_sock == PLAT_BAD_SOCKET) {
 		return -1;
 	}
 
-	memset(&g_metrics_addr, 0, sizeof g_metrics_addr);
-	g_metrics_addr.sin_family = AF_INET;
-	g_metrics_addr.sin_port = htons(METRICS_PORT);
-	g_metrics_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	g_metrics_addr.ip = PLAT_LOOPBACK;
+	g_metrics_addr.port = METRICS_PORT;
 
 	// set the loop flag for the metrics reporter thread
 	atomic_store_explicit(&g_metrics_reporting, 1, memory_order_relaxed);
-	g_metrics_thread = CreateThread(NULL, 0, metrics_reporter_thread, metrics, 0, NULL);
+	g_metrics_thread = plat_thread_start(metrics_reporter_thread, metrics);
 	if (g_metrics_thread == NULL) {
 
 		atomic_store_explicit(&g_metrics_reporting, 0, memory_order_relaxed);
-		metrics_setup_failure(); 
-		fprintf(stderr, "metrics reporter: CreateThread failed (%lu)\n", GetLastError());
+		plat_udp_close(g_metrics_sock);
+		g_metrics_sock = PLAT_BAD_SOCKET;
+		fprintf(stderr, "metrics reporter: could not start its thread\n");
 		return -1;
 	}
 
@@ -57,26 +55,15 @@ void stop_metrics_reporter(void) {
 	}
 
 	atomic_store_explicit(&g_metrics_reporting, 0, memory_order_relaxed);
-	WaitForSingleObject(g_metrics_thread, INFINITE);
-	CloseHandle(g_metrics_thread);
+	plat_thread_join(g_metrics_thread);                 // waits for the thread to finish (up to REPORTER_SLEEPINESS ms), and frees it
 	g_metrics_thread = NULL;
 
-	closesocket(g_metrics_sock);
-	g_metrics_sock = INVALID_SOCKET;
-	WSACleanup();
-}
-
-static void metrics_setup_failure(void) {
-
-	if (g_metrics_sock != INVALID_SOCKET) {
-		closesocket(g_metrics_sock);
-		g_metrics_sock = INVALID_SOCKET;
-	}
-	WSACleanup();
+	plat_udp_close(g_metrics_sock);
+	g_metrics_sock = PLAT_BAD_SOCKET;
 }
 
 //  The sender thread
-static DWORD WINAPI metrics_reporter_thread(LPVOID arg) {
+static void metrics_reporter_thread(void* arg) {
 
 	callback_metrics* metrics = (callback_metrics*) arg;
 
@@ -88,23 +75,23 @@ static DWORD WINAPI metrics_reporter_thread(LPVOID arg) {
 	clbk_metrics_new_period(metrics);
 	while(atomic_load_explicit(&g_metrics_reporting, memory_order_relaxed)) {
 
-		Sleep(REPORTER_SLEEPINESS);
+		plat_sleep_ms(REPORTER_SLEEPINESS);
 		get_clbk_metrics_snapshot(metrics, &current_snap);
 		clbk_metrics_new_period(metrics);
 
-		compare_clbk_metrics(&prev_snap, &current_snap, telemetry_string, &worst_callback);
-		size_t pkt_len = strlen(telemetry_string);
+		// The packet's length, or -1 if it didn't fit in telemetry_string. Then the string holds only
+		// part of a packet, so nothing is sent this time
+		int pkt_len = compare_clbk_metrics(&prev_snap, &current_snap, telemetry_string, &worst_callback);
 		if (pkt_len > 0) {
-    		sendto(g_metrics_sock, telemetry_string, (int)pkt_len, 0, (const struct sockaddr *)&g_metrics_addr, sizeof g_metrics_addr);
+    		plat_udp_send(g_metrics_sock, telemetry_string, (size_t)pkt_len, &g_metrics_addr);
 		}
 
 		prev_snap = current_snap;
 	}
-
-	return 0;
 }
 
-static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst) {
+// Works out what changed since the last snapshot, and builds the packet. Returns its length (see package_telemetry)
+static int compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_metrics_snapshot* current_snap, char* tele_string, uint32_t* worst) {
 
 	uint32_t d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows;
 	uint32_t d_buckets[NUM_CLBK_BUCKETS];
@@ -132,12 +119,12 @@ static void compare_clbk_metrics(callback_metrics_snapshot* prev_snap, callback_
 		avg_ms = 0.0;
 	}
 
-	package_telemetry(tele_string, d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows,  d_buckets);
+	int pkt_len = package_telemetry(tele_string, d_clbks, d_agg_time, longest_clbk, d_underflows, d_overflows,  d_buckets);
 	// fprintf(stderr, "delta num callbacks: %u, delta aggregate time: %u, longest this cycle: %u\n", d_clbks, d_agg_time, longest_clbk);
 	// fprintf(stderr, "delta overflows: %u, delta underflows: %u\n", d_overflows, d_underflows);
 	fprintf(stderr, "average callback time: %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n", avg_ms, *worst / 1000.0, BUDGET_MS);
 
-	
+	return pkt_len;
 }
 
 

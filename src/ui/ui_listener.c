@@ -1,15 +1,5 @@
-// Builds on Windows, macOS and Linux. The few things that differ between them (sockets,
-// the thread and the clock) are kept together in "Platform differences" below, and the
-// rest of the file is the same everywhere.
-//
-// Linking: on Windows, link ws2_32 (-lws2_32 with MinGW; MSVC does it from the pragma below).
-// On macOS and Linux, build with -pthread.
-
-// On Linux, compiling with -std=c11 hides clock_gettime() and the POSIX thread and socket
-// functions, unless this is defined before the first #include. macOS shows them anyway
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L
-#endif
+// Builds on Windows, macOS and Linux. Everything that differs between them (the socket, the
+// thread and the clock) comes from platform.c, so this file is the same everywhere.
 
 #include <stdio.h>
 #include <stdint.h>
@@ -17,37 +7,7 @@
 #include <math.h>
 #include <stdatomic.h>
 #include "ui_listener.h"
-
-#ifdef _WIN32
-	#include <winsock2.h>
-	#include <ws2tcpip.h>
-	#include <windows.h>
-	#ifdef _MSC_VER
-		#pragma comment(lib, "ws2_32.lib")
-	#endif
-
-	// Windows reports "port unreachable" on a UDP socket as an error on the NEXT recvfrom, which
-	// would happen every time we send to a UI that has closed. This ioctl turns that off.
-	// MinGW doesn't always define it, so it is spelled out here.
-	#ifndef SIO_UDP_CONNRESET
-	#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
-	#endif
-#else
-	#include <sys/types.h>
-	#include <sys/socket.h>
-	#include <sys/select.h>
-	#include <netinet/in.h>
-	#include <arpa/inet.h>
-	#include <unistd.h>
-	#include <pthread.h>
-	#include <time.h>
-
-	// On macOS and Linux a socket is a plain file descriptor. These names let the rest of
-	// the file use the Windows spelling everywhere
-	typedef int SOCKET;
-	#define INVALID_SOCKET  (-1)
-	#define closesocket     close
-#endif
+#include "platform.h"
 
 #define CONTROL_PORT            9001            // The UDP port number the UI will send control signals to
 // #define CONTROLS_FILE    "src/ui/controls.json" // Written when the listener starts and deleted when it stops. The UI reads it to build itself.
@@ -79,110 +39,13 @@ static _Atomic float g_values[MAX_CONTROLS];    // the latest value of each cont
 static _Atomic float g_display[MAX_CONTROLS];   // the value each setter last applied, in real units. NAN = not known yet
 
 static _Atomic int g_running = 0;           // Listener loop runs while g_running = 1
-static SOCKET g_sock = INVALID_SOCKET;      // holds the socket pointer
-static int g_listening = 0;                 // 1 while the listener thread is running. Only the main thread touches it
+static plat_socket g_sock = PLAT_BAD_SOCKET;    // holds the socket
+static plat_thread *g_thread = NULL;        // holds the thread. NULL while the listener isn't running. Only the main thread touches it
 
 //Only the listener thread touches these, so they need no atomics
-static struct sockaddr_in g_ui_addr;        // where the UI's last valid message came from, so we know where to reply
+static plat_addr g_ui_addr;                 // where the UI's last valid message came from, so we know where to reply
 static int g_have_ui = 0;                   // 1 once a valid message has arrived
 static float g_sent[MAX_CONTROLS];          // the display value last sent for each control
-
-/*  Platform differences
-*   Everything that differs between Windows and macOS/Linux is in these few functions.
-*/
-#ifdef _WIN32
-static HANDLE g_thread = NULL;              // holds the thread handle
-#else
-static pthread_t g_thread;                  // holds the thread handle
-#endif
-
-//Windows needs its socket library started before any socket call, and stopped afterwards.
-//Each net_startup() is matched by a net_cleanup(). Elsewhere there is nothing to do
-static int net_startup(void) {
-
-#ifdef _WIN32
-	WSADATA wsa;
-	return WSAStartup(MAKEWORD(2, 2), &wsa) == 0 ? 0 : -1;
-#else
-	return 0;
-#endif
-}
-
-static void net_cleanup(void) {
-
-#ifdef _WIN32
-	WSACleanup();
-#endif
-}
-
-//Stops a closed UI from turning into recvfrom errors (see SIO_UDP_CONNRESET above)
-//Only Windows does this, so elsewhere there is nothing to turn off
-//If it fails nothing breaks, the listener just ignores the odd failed recvfrom
-static void ignore_closed_ui(SOCKET s) {
-
-#ifdef _WIN32
-	BOOL report_reset = FALSE;
-	DWORD bytes_returned = 0;
-	WSAIoctl(s, SIO_UDP_CONNRESET, &report_reset, sizeof report_reset, NULL, 0, &bytes_returned, NULL, NULL);
-#else
-	(void)s;
-#endif
-}
-
-//A clock in milliseconds, for timing the resends. It wraps around about every 49 days,
-//which is fine because only the difference between two readings is used
-static uint32_t now_ms(void) {
-
-#ifdef _WIN32
-	return (uint32_t)GetTickCount();
-#else
-	struct timespec t;
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u);
-#endif
-}
-
-static void listener_loop(void);            //the thread's work, further down
-
-//Each system wants a thread function of its own shape. Both just run listener_loop()
-#ifdef _WIN32
-static DWORD WINAPI listener_thread(LPVOID arg) {
-
-	(void)arg;
-	listener_loop();
-	return 0;
-}
-#else
-static void *listener_thread(void *arg) {
-
-	(void)arg;
-	listener_loop();
-	return NULL;
-}
-#endif
-
-//Starts the listener thread. Returns 0, or -1 if it couldn't be started
-static int thread_start(void) {
-
-#ifdef _WIN32
-	g_thread = CreateThread(NULL, 0, listener_thread, NULL, 0, NULL);
-	return g_thread != NULL ? 0 : -1;
-#else
-	return pthread_create(&g_thread, NULL, listener_thread, NULL) == 0 ? 0 : -1;
-#endif
-}
-
-//Waits for the listener thread to finish, then releases it
-static void thread_join(void) {
-
-#ifdef _WIN32
-	WaitForSingleObject(g_thread, INFINITE);
-	CloseHandle(g_thread);
-	g_thread = NULL;
-#else
-	pthread_join(g_thread, NULL);
-#endif
-}
 
 //Registering a module's controls
 //All the checks happen before anything is added, so a bad table never leaves a module half registered
@@ -193,7 +56,7 @@ int register_controls(effects_engine* engine) {
 	const ControlDef* defs = engine->controls;
 	int count = engine->num_controls;
 
-	if (g_listening) {
+	if (g_thread != NULL) {
 		fprintf(stderr, "register_controls: must be called before start_control_listener()\n");
 		return -1;
 	}
@@ -312,13 +175,6 @@ void set_display_value(int index, float value) {
 	atomic_store_explicit(&g_display[index], value, memory_order_relaxed);
 }
 
-//cleans up the failed socket setup
-static void socket_setup_failure(void) {
-
-	if (g_sock != INVALID_SOCKET) { closesocket(g_sock); g_sock = INVALID_SOCKET; }
-	net_cleanup();
-}
-
 //parse a message from the UI
 //Returns 1 if it named a registered control, 0 if it was ignored
 static int parse_message(const char *message) {
@@ -380,7 +236,7 @@ static void send_display_values(int force) {
 
 		int len = snprintf(msg, sizeof msg, "%s %.6g", g_defs[i]->name, v);
 		if (len > 0 && len < (int)sizeof msg) {
-			sendto(g_sock, msg, len, 0, (const struct sockaddr *)&g_ui_addr, sizeof g_ui_addr);
+			plat_udp_send(g_sock, msg, (size_t)len, &g_ui_addr);
 		}
 		g_sent[i] = v;                      //a failed send is caught by the next periodic resend
 	}
@@ -483,41 +339,35 @@ static int write_controls_file(void) {
 }
 
 /*  The listener thread
-*   listener_thread() (in "Platform differences" above) runs this until g_running is 0
+*   Runs until g_running is 0. Nothing is passed into the thread, so arg is unused
 */
-static void listener_loop(void) {
+static void listener_loop(void *arg) {
 
 	char buf[256];
+	(void)arg;
 
-	uint32_t last_resend = now_ms();
+	uint32_t last_resend = plat_now_ms();
 
 	while (atomic_load_explicit(&g_running, memory_order_relaxed)) {
 
-		fd_set fds;
-		FD_ZERO(&fds);
-		FD_SET(g_sock, &fds);
-		struct timeval tv = {0, LISTEN_TIMEOUT_US};
+		//Wait a moment for a message. Waking up regularly, even with none, is what lets the
+		//changed display values below go out promptly
+		if (plat_udp_wait(g_sock, LISTEN_TIMEOUT_US) > 0) {
 
-		//select() wants one more than the highest socket number. Windows ignores it
-		if (select((int)g_sock + 1, &fds, NULL, NULL, &tv) > 0) {
-
-			struct sockaddr_in from;
-			socklen_t from_len = sizeof from;
-			int n = (int)recvfrom(g_sock, buf, sizeof buf - 1, 0, (struct sockaddr *)&from, &from_len);
+			plat_addr from;
+			int n = plat_udp_recv(g_sock, buf, sizeof buf - 1, &from);
 
 			if (n > 0) {
 				buf[n] = '\0';
 				if (parse_message(buf)) {
 					//A valid message tells us where the UI is. If it's a new UI (or the panel
 					//was restarted on a new port), send it everything straight away
-					int is_new = !g_have_ui
-								 || from.sin_port != g_ui_addr.sin_port
-								 || from.sin_addr.s_addr != g_ui_addr.sin_addr.s_addr;
+					int is_new = !g_have_ui || from.port != g_ui_addr.port || from.ip != g_ui_addr.ip;
 					g_ui_addr = from;
 					g_have_ui = 1;
 					if (is_new) {
 						send_display_values(1);
-						last_resend = now_ms();
+						last_resend = plat_now_ms();
 					}
 				}
 			}
@@ -525,7 +375,7 @@ static void listener_loop(void) {
 
 		//Whether or not a message arrived, pass on any values the setters have changed
 		//Unsigned subtraction keeps this correct when the clock wraps (every 49 days)
-		uint32_t now = now_ms();
+		uint32_t now = plat_now_ms();
 		if (now - last_resend >= DISPLAY_RESEND_MS) {
 			send_display_values(1);
 			last_resend = now;
@@ -540,7 +390,7 @@ static void listener_loop(void) {
 
 int start_control_listener(void) {
 
-	if (g_listening) {                  // checks if the thread is running
+	if (g_thread != NULL) {             // checks if the thread is running
 		return 0;
 	}
 	if (g_count == 0) {
@@ -548,45 +398,26 @@ int start_control_listener(void) {
 		return -1;
 	}
 
-	// Windows requires this before any socket function (see net_startup)
-	if (net_startup() != 0) {
+	// Listen on the port defined above, on this computer only (127.0.0.1).
+	// This fails if another program (or another copy of this one) already has the port
+	g_sock = plat_udp_open(CONTROL_PORT);
+	if (g_sock == PLAT_BAD_SOCKET) {
 		return -1;
 	}
-	// Create a UDP socket (SOCK_DGRAM = UDP, AF_INET = IPv4)
-	g_sock = socket(AF_INET, SOCK_DGRAM, 0);
-	if (g_sock == INVALID_SOCKET) {
-		//cleans up the failed socket setup
-		socket_setup_failure();
-		return -1;
-	}
-
-	// Listen on the port defined above locally (127.0.0.1)
-	struct sockaddr_in addr;
-	memset(&addr, 0, sizeof addr);
-	addr.sin_family = AF_INET;
-	addr.sin_port = htons(CONTROL_PORT);
-	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-	if (bind(g_sock, (struct sockaddr *)&addr, sizeof addr) != 0) {
-		socket_setup_failure();
-		return -1;
-	}
-
-	//Stop a closed UI from turning into recvfrom errors (Windows only, see ignore_closed_ui)
-	ignore_closed_ui(g_sock);
 
 	//Forget any UI from a previous run
 	g_have_ui = 0;
 
-	//If we've reached this point, thread setup has been successful
+	//If we've reached this point, socket setup has been successful
 	//Now we start the listener thread
 	atomic_store_explicit(&g_running, 1, memory_order_relaxed);
-	if (thread_start() != 0) {
+	g_thread = plat_thread_start(listener_loop, NULL);
+	if (g_thread == NULL) {
 		atomic_store_explicit(&g_running, 0, memory_order_relaxed);
-		socket_setup_failure();
+		plat_udp_close(g_sock);
+		g_sock = PLAT_BAD_SOCKET;
 		return -1;
 	}
-	g_listening = 1;
 
 	//Everything is up and listening, so now tell the UI what controls exist
 	//Doing this last means the UI can never build itself and start sending before we are ready to receive
@@ -601,15 +432,14 @@ int start_control_listener(void) {
 //stop and clean up the thread
 void stop_control_listener(void) {
 
-	if (!g_listening) {                         // if the thread ain't running, don't stop it
+	if (g_thread == NULL) {                     // if the thread ain't running, don't stop it
 		return;
 	}
 
 	atomic_store(&g_running, 0);                // set the loop flag to allow the thread to end
-	thread_join();                              // wait for the listener thread to exit, and release it
-	g_listening = 0;
-	closesocket(g_sock);                        // close the socket
-	g_sock = INVALID_SOCKET;
-	net_cleanup();                              // matches the net_startup() in start_control_listener
+	plat_thread_join(g_thread);                 // wait for the listener thread to exit, and release it
+	g_thread = NULL;
+	plat_udp_close(g_sock);                     // close the socket
+	g_sock = PLAT_BAD_SOCKET;
 	remove(CONTROLS_FILE);                      // the effect is gone, so delete its description
 }

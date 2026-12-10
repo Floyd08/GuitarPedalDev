@@ -1,15 +1,5 @@
-// Builds on Windows, macOS and Linux, in the same way as ui_listener.c. The few things that
-// differ between them (sockets, the thread, sleeping and the clock) are kept together in
-// "Platform differences" below, and the rest of the file is the same everywhere.
-//
-// Linking: on Windows, link ws2_32 (-lws2_32 with MinGW; MSVC does it from the pragma below).
-// On macOS and Linux, build with -pthread.
-
-// On Linux, compiling with -std=c11 hides clock_gettime(), nanosleep() and the POSIX thread and
-// socket functions, unless this is defined before the first #include. macOS shows them anyway
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L
-#endif
+// Builds on Windows, macOS and Linux. Everything that differs between them (the socket, the
+// thread, sleeping and the clock) comes from platform.c, so this file is the same everywhere.
 
 #include <stdio.h>
 #include <string.h>
@@ -17,37 +7,7 @@
 #include <stdatomic.h>
 #include "scope_tap.h"
 #include "test_signals.h"
-
-#ifdef _WIN32
-	#include <winsock2.h>
-	#include <ws2tcpip.h>
-	#include <windows.h>
-	#ifdef _MSC_VER
-		#pragma comment(lib, "ws2_32.lib")
-	#endif
-
-	// Windows reports "port unreachable" on a UDP socket as an error on the NEXT recvfrom, which
-	// would happen every time we send samples while the panel is closed. This ioctl turns that off.
-	// MinGW doesn't always define it, so it is spelled out here (as in ui_listener.c).
-	#ifndef SIO_UDP_CONNRESET
-	#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
-	#endif
-#else
-	#include <sys/types.h>
-	#include <sys/socket.h>
-	#include <sys/select.h>
-	#include <netinet/in.h>
-	#include <arpa/inet.h>
-	#include <unistd.h>
-	#include <pthread.h>
-	#include <time.h>
-
-	// On macOS and Linux a socket is a plain file descriptor. These names let the rest of
-	// the file use the Windows spelling everywhere
-	typedef int SOCKET;
-	#define INVALID_SOCKET  (-1)
-	#define closesocket     close
-#endif
+#include "platform.h"
 
 // The packets are built in this computer's own byte order, and the panel reads them as
 // little-endian (see THE WIRE FORMAT in scope_tap.h). Windows, every Mac (Intel and Apple
@@ -89,119 +49,10 @@ typedef struct {
 static scope_ring g_scope_rings[SCOPE_NUM_CHANNELS];
 
 static _Atomic int g_scope_running = 0;         // The sender loop runs, and scope_write accepts samples, while this is 1
-static SOCKET g_scope_sock = INVALID_SOCKET;    // holds the socket
-static int g_scope_started = 0;                 // 1 while the sender thread is running. Only the main thread touches it
-static struct sockaddr_in g_scope_addr;         // where the scope panel listens (127.0.0.1, SCOPE_PORT)
+static plat_socket g_scope_sock = PLAT_BAD_SOCKET;  // holds the socket
+static plat_thread *g_scope_thread = NULL;      // holds the thread. NULL while the sender isn't running. Only the main thread touches it
+static plat_addr g_scope_addr;                  // where the scope panel listens (127.0.0.1, SCOPE_PORT)
 static int g_scope_sample_rate = 0;             // passed on to the scope in every packet
-
-/*  Platform differences
-*   Everything that differs between Windows and macOS/Linux is in these few functions.
-*/
-#ifdef _WIN32
-static HANDLE g_scope_thread = NULL;            // holds the thread handle
-#else
-static pthread_t g_scope_thread;                // holds the thread handle
-#endif
-
-//Windows needs its socket library started before any socket call, and stopped afterwards.
-//Each net_startup() is matched by a net_cleanup(). (The UI listener makes its own pair of calls.
-//That is fine, Windows counts them.) Elsewhere there is nothing to do
-static int net_startup(void) {
-
-#ifdef _WIN32
-	WSADATA wsa;
-	return WSAStartup(MAKEWORD(2, 2), &wsa) == 0 ? 0 : -1;
-#else
-	return 0;
-#endif
-}
-
-static void net_cleanup(void) {
-
-#ifdef _WIN32
-	WSACleanup();
-#endif
-}
-
-//Stops a closed panel from turning into recvfrom errors (see SIO_UDP_CONNRESET above)
-//Only Windows does this, so elsewhere there is nothing to turn off
-//If it fails nothing breaks, the sender just ignores the odd failed recvfrom
-static void ignore_closed_panel(SOCKET s) {
-
-#ifdef _WIN32
-	BOOL report_reset = FALSE;
-	DWORD bytes_returned = 0;
-	WSAIoctl(s, SIO_UDP_CONNRESET, &report_reset, sizeof report_reset, NULL, 0, &bytes_returned, NULL, NULL);
-#else
-	(void)s;
-#endif
-}
-
-//A clock in milliseconds, for the test signal's timeout. It wraps around about every 49 days,
-//which is fine because only the difference between two readings is used
-static uint32_t now_ms(void) {
-
-#ifdef _WIN32
-	return (uint32_t)GetTickCount();
-#else
-	struct timespec t;
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u);
-#endif
-}
-
-//Waits for a number of milliseconds (less than 1000)
-static void sleep_ms(int ms) {
-
-#ifdef _WIN32
-	Sleep((DWORD)ms);
-#else
-	struct timespec t = {0, (long)ms * 1000000L};
-	nanosleep(&t, NULL);
-#endif
-}
-
-static void scope_sender_loop(void);            //the thread's work, further down
-
-//Each system wants a thread function of its own shape. Both just run scope_sender_loop()
-#ifdef _WIN32
-static DWORD WINAPI scope_sender_thread(LPVOID arg) {
-
-	(void)arg;
-	scope_sender_loop();
-	return 0;
-}
-#else
-static void *scope_sender_thread(void *arg) {
-
-	(void)arg;
-	scope_sender_loop();
-	return NULL;
-}
-#endif
-
-//Starts the sender thread. Returns 0, or -1 if it couldn't be started
-static int thread_start(void) {
-
-#ifdef _WIN32
-	g_scope_thread = CreateThread(NULL, 0, scope_sender_thread, NULL, 0, NULL);
-	return g_scope_thread != NULL ? 0 : -1;
-#else
-	return pthread_create(&g_scope_thread, NULL, scope_sender_thread, NULL) == 0 ? 0 : -1;
-#endif
-}
-
-//Waits for the sender thread to finish, then releases it
-static void thread_join(void) {
-
-#ifdef _WIN32
-	WaitForSingleObject(g_scope_thread, INFINITE);
-	CloseHandle(g_scope_thread);
-	g_scope_thread = NULL;
-#else
-	pthread_join(g_scope_thread, NULL);
-#endif
-}
 
 // The audio callback's side
 // Copies a block into the channel's ring buffer. No locks, no system calls
@@ -286,9 +137,11 @@ static void scope_write_header(unsigned char *packet, int channel, unsigned int 
 }
 
 /*  The sender thread
-*   scope_sender_thread() (in "Platform differences" above) runs this until g_scope_running is 0
+*   Runs until g_scope_running is 0. Nothing is passed into the thread, so arg is unused
 */
-static void scope_sender_loop(void) {
+static void scope_sender_loop(void *arg) {
+
+	(void)arg;
 
 	//The packet is built in a float array so the samples land on a properly aligned address
 	//The header takes the first 6 floats' worth of space (6 * 4 = 24 bytes), the samples follow
@@ -302,7 +155,7 @@ static void scope_sender_loop(void) {
 	unsigned int dropped_seen[SCOPE_NUM_CHANNELS] = {0};
 
 	char command[64];                           // a command from the panel
-	uint32_t last_command = now_ms();           // when the last valid one arrived
+	uint32_t last_command = plat_now_ms();      // when the last valid one arrived
 
 	while (atomic_load_explicit(&g_scope_running, memory_order_relaxed)) {
 
@@ -327,8 +180,7 @@ static void scope_sender_loop(void) {
 				}
 
 				scope_write_header((unsigned char *)packet, ch, n, dropped, sent[ch] + dropped_total[ch]);
-				sendto(g_scope_sock, (const char *)packet, (int)(SCOPE_HEADER_BYTES + n * sizeof(float)), 0,
-					   (const struct sockaddr *)&g_scope_addr, sizeof g_scope_addr);
+				plat_udp_send(g_scope_sock, packet, SCOPE_HEADER_BYTES + n * sizeof(float), &g_scope_addr);
 
 				//A failed send (or a scope that isn't running) just loses the block. That is the
 				//right behaviour for a scope: old samples are no use, the next ones are on their way
@@ -339,45 +191,34 @@ static void scope_sender_loop(void) {
 
 		//Wait a moment before the next sweep. Waiting on the socket, rather than just sleeping,
 		//means a command from the panel is picked up as soon as it arrives
-		fd_set fds;
-		FD_ZERO(&fds);
-		FD_SET(g_scope_sock, &fds);
-		struct timeval tv = {0, SCOPE_SEND_INTERVAL_MS * 1000};
-		int ready = select((int)g_scope_sock + 1, &fds, NULL, NULL, &tv);
+		int ready = plat_udp_wait(g_scope_sock, SCOPE_SEND_INTERVAL_MS * 1000);
 
 		if (ready > 0) {
-			int n = (int)recvfrom(g_scope_sock, command, sizeof command - 1, 0, NULL, NULL);
+			int n = plat_udp_recv(g_scope_sock, command, sizeof command - 1, NULL);
 			if (n > 0) {
 				command[n] = '\0';
 				if (test_signal_command(command)) {
-					last_command = now_ms();
+					last_command = plat_now_ms();
 				}
 			}
 		}
 		else if (ready < 0) {
-			sleep_ms(SCOPE_SEND_INTERVAL_MS);   // select itself failed. Sleep instead, so the loop can't spin
+			plat_sleep_ms(SCOPE_SEND_INTERVAL_MS);  // the wait itself failed. Sleep instead, so the loop can't spin
 		}
 
 		//The panel repeats its command every second. If it has gone quiet, it has been closed (or
 		//has crashed), so switch the test signal off rather than leave it playing with no off switch.
 		//Unsigned subtraction keeps this correct when the clock wraps (every 49 days)
-		if (test_signal_is_on() && now_ms() - last_command >= SCOPE_GEN_TIMEOUT_MS) {
+		if (test_signal_is_on() && plat_now_ms() - last_command >= SCOPE_GEN_TIMEOUT_MS) {
 			test_signal_off();
 		}
 	}
 }
 
-//cleans up the failed socket setup
-static void scope_setup_failure(void) {
-
-	if (g_scope_sock != INVALID_SOCKET) { closesocket(g_scope_sock); g_scope_sock = INVALID_SOCKET; }
-	net_cleanup();
-}
-
 //Starts the sender thread
 int start_scope_sender(int sample_rate) {
 
-	if (g_scope_started) {                      // checks if the thread is running
+	if (g_scope_thread != NULL) {               // checks if the thread is running
 		return 0;
 	}
 	if (sample_rate <= 0) {
@@ -385,38 +226,16 @@ int start_scope_sender(int sample_rate) {
 		return -1;
 	}
 
-	// Windows requires this before any socket function (see net_startup)
-	if (net_startup() != 0) {
-		return -1;
-	}
-	// Create a UDP socket (SOCK_DGRAM = UDP, AF_INET = IPv4)
-	g_scope_sock = socket(AF_INET, SOCK_DGRAM, 0);
-	if (g_scope_sock == INVALID_SOCKET) {
-		scope_setup_failure();
-		return -1;
-	}
-
-	// Bind it locally (127.0.0.1), on port 0, which asks the system to pick any free port.
+	// A socket on this computer (127.0.0.1), on port 0, which asks the system for any free port.
 	// The panel doesn't need to know the number in advance: it replies to wherever the samples came from
-	struct sockaddr_in addr;
-	memset(&addr, 0, sizeof addr);
-	addr.sin_family = AF_INET;
-	addr.sin_port = htons(0);
-	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-
-	if (bind(g_scope_sock, (struct sockaddr *)&addr, sizeof addr) != 0) {
-		scope_setup_failure();
+	g_scope_sock = plat_udp_open(0);
+	if (g_scope_sock == PLAT_BAD_SOCKET) {
 		return -1;
 	}
 
-	//Stop a closed panel from turning into recvfrom errors (Windows only, see ignore_closed_panel)
-	ignore_closed_panel(g_scope_sock);
-
-	// The scope panel listens on the port defined in scope_tap.h, locally (127.0.0.1)
-	memset(&g_scope_addr, 0, sizeof g_scope_addr);
-	g_scope_addr.sin_family = AF_INET;
-	g_scope_addr.sin_port = htons(SCOPE_PORT);
-	g_scope_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	// The scope panel listens on the port defined in scope_tap.h, on this computer
+	g_scope_addr.ip = PLAT_LOOPBACK;
+	g_scope_addr.port = SCOPE_PORT;
 
 	g_scope_sample_rate = sample_rate;
 	test_signal_init(sample_rate);                                             // sets its sample rate, and the test signal always starts off
@@ -430,12 +249,13 @@ int start_scope_sender(int sample_rate) {
 
 	//Setting this flag is what lets scope_write() start filling the ring buffers
 	atomic_store_explicit(&g_scope_running, 1, memory_order_release);
-	if (thread_start() != 0) {
+	g_scope_thread = plat_thread_start(scope_sender_loop, NULL);
+	if (g_scope_thread == NULL) {
 		atomic_store_explicit(&g_scope_running, 0, memory_order_relaxed);
-		scope_setup_failure();
+		plat_udp_close(g_scope_sock);
+		g_scope_sock = PLAT_BAD_SOCKET;
 		return -1;
 	}
-	g_scope_started = 1;
 
 	return 0;
 }
@@ -443,7 +263,7 @@ int start_scope_sender(int sample_rate) {
 //stop and clean up the thread
 void stop_scope_sender(void) {
 
-	if (!g_scope_started) {                             // if the thread ain't running, don't stop it
+	if (g_scope_thread == NULL) {                       // if the thread ain't running, don't stop it
 		return;
 	}
 
@@ -451,9 +271,8 @@ void stop_scope_sender(void) {
 	//The ring buffers are static, so a callback that is part way through a write is still safe
 	atomic_store(&g_scope_running, 0);
 	test_signal_off();                                  // and the test signal fades out
-	thread_join();                                      // wait for the sender thread to exit, and release it
-	g_scope_started = 0;
-	closesocket(g_scope_sock);                          // close the socket
-	g_scope_sock = INVALID_SOCKET;
-	net_cleanup();                                      // matches the net_startup() in start_scope_sender
+	plat_thread_join(g_scope_thread);                   // wait for the sender thread to exit, and release it
+	g_scope_thread = NULL;
+	plat_udp_close(g_scope_sock);                       // close the socket
+	g_scope_sock = PLAT_BAD_SOCKET;
 }

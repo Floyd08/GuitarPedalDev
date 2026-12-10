@@ -6,8 +6,8 @@
 
 #define MAX_CONTROLS 64             // the most controls that can be registered, across all modules
 
-// Builds on Windows, macOS and Linux. On Windows, link ws2_32 (-lws2_32 with MinGW).
-// On macOS and Linux, build with -pthread.
+// Builds on Windows, macOS and Linux. Its sockets, thread and clock come from platform.c,
+// so build and link that too (see platform.h for the link flags each system needs).
 
 extern param_update update_funcs[MAX_CONTROLS];
 extern effects_engine* e_points[MAX_CONTROLS];
