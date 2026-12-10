@@ -15,6 +15,10 @@ RUN apt-get update && \
 		openssh-client \
 		python3 \
 		python3-venv \
+		libasound2-dev \
+		libjack-jackd2-dev \
+		pkg-config \
+		g++-mingw-w64-x86-64 \
 	&& rm -rf /var/lib/apt/lists/*
 
 # 4. Python venv, and put it on PATH

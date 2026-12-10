@@ -2,9 +2,10 @@
 #include <string.h>
 #include <math.h>
 #include <stdatomic.h>
-#include <windows.h>
+// #include <windows.h>
+#include "platform.h"
 #include <portaudio.h>
-#include <pa_asio.h>
+// #include <pa_asio.h>
 #include "pedal_processor.h"
 #include "fx_chain.h"
 #include "control_def.h"
@@ -27,6 +28,7 @@
 
 // #define UPDATE_INTERVAL         6                   // The number of controls that are checked and possibly updated per callback cycle
 
+static PaHostApiTypeId get_host_api(void);
 static int list_detected_audio_devices();
 static void print_device_info(PaDeviceIndex index, const PaDeviceInfo *info);
 
@@ -43,12 +45,10 @@ float input_scratch[FRAMES_PER_BUFFER];
 
 //For measuring latency
 callback_metrics metrics;
-LARGE_INTEGER freq;
 
 static int callback(const void *input, void *output, unsigned long frame_count, const PaStreamCallbackTimeInfo *time_info, PaStreamCallbackFlags status_flags, void *user_data) {
     
-    LARGE_INTEGER start, end;
-    QueryPerformanceCounter(&start);
+    uint64_t start_us = plat_now_us();
 
     // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
     //     fprintf(stderr, "Glitch flags set! flags=0x%lx\n", (unsigned long)status_flags);
@@ -105,25 +105,13 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
     scope_write(SCOPE_CH_B, out, FRAMES_PER_BUFFER);      // wet output signal
     mono_to_stereo(out, FRAMES_PER_BUFFER);
 
-    //Measures Latency
-    // QueryPerformanceCounter(&end);
-    // double ms = (double)(end.QuadPart - start.QuadPart) * 1000.0 / freq.QuadPart;
-    // double budget_ms = (double)frame_count / SAMPLE_RATE * 1000.0;
-    
-
-    // static int print_counter = 0;
-    // static double worst_ms = 0.0;
-    // if (ms > worst_ms) worst_ms = ms;
-
     // if (print_counter++ % 200 == 0) {
     //     fprintf(stderr, "callback took %.3f ms (worst so far: %.3f ms, budget: %.3f ms)\n",
     //             ms, worst_ms, budget_ms);
     // }
     uint32_t clbk_us, underflows = 0, overflows = 0;
 
-    QueryPerformanceCounter(&end);
-
-    clbk_us = (uint32_t)((end.QuadPart - start.QuadPart) * 1000000 / freq.QuadPart);
+    clbk_us = (uint32_t)(plat_now_us() - start_us);
     if (status_flags & (paInputUnderflow | paOutputUnderflow)) {
         underflows = 1;
     }
@@ -160,6 +148,8 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    PaHostApiTypeId platformAPI = get_host_api();
+
     PaDeviceIndex m2_in = paNoDevice;
     PaDeviceIndex m2_out = paNoDevice;
 
@@ -181,13 +171,13 @@ int main(int argc, char *argv[]) {
     }
     else if (argc == 2) {
         
-        m2_in = find_device_by_name_and_api(argv[1], 1, paASIO);
-        m2_out = find_device_by_name_and_api(argv[1], 0, paASIO);
+        m2_in = find_device_by_name_and_api(argv[1], 1, platformAPI);
+        m2_out = find_device_by_name_and_api(argv[1], 0, platformAPI);
     }
     else {
 
-        m2_in = find_device_by_name_and_api(argv[1], 1, paASIO);
-        m2_out = find_device_by_name_and_api(argv[2], 0, paASIO);
+        m2_in = find_device_by_name_and_api(argv[1], 1, platformAPI);
+        m2_out = find_device_by_name_and_api(argv[2], 0, platformAPI);
     }
 
 	/* Force ASIO specifically, rather than trusting the default device */
@@ -333,9 +323,6 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Could not start telemetry thread\n");
     }
 
-    // used for telemetry, allong with metrics.c
-    QueryPerformanceFrequency(&freq);
-
     PaStream *stream;
     // fprintf(stderr, "m2_in=%d m2_out=%d in_params.device=%d out_params.device=%d\n",
     //     m2_in, m2_out, in_params.device, out_params.device);
@@ -350,7 +337,9 @@ int main(int argc, char *argv[]) {
     Pa_StartStream(stream);
 
     const PaStreamInfo *stream_info = Pa_GetStreamInfo(stream);
-    printf("Using ASIO. Actual input latency: %.4f s, output latency: %.4f s\n", stream_info->inputLatency, stream_info->outputLatency);
+    const PaHostApiInfo* api_info = Pa_GetHostApiInfo(Pa_GetDeviceInfo(m2_in)->hostApi);
+
+    printf("Using %s Actual input latency: %.4f s, output latency: %.4f s\n", api_info->name, stream_info->inputLatency, stream_info->outputLatency);
     printf("Passing audio straight through. Press Enter to stop.\n");
     getchar();
 
@@ -373,48 +362,21 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
+static PaHostApiTypeId get_host_api(void) {
 
-float passthrough(float signal) {
+    #if defined(_WIN32)
+        return paASIO;
 
-    return signal;
-}
+    #elif defined(__APPLE__)
+        return paCoreAudio;
 
-void passthrough_buffer(int buf_size, float* in_buf, float* out_buf) {
+    #elif defined(__linux__)
+        if (Pa_HostApiTypeIdToHostApiIndex(paJACK) < 0) {
+            return paALSA;
+        }
+        return paJACK;
 
-    int i = 0;
-    float mono_output;
-
-    while (i < buf_size) {
-
-        mono_output = in_buf[i];
-        *out_buf++ = mono_output;
-        *out_buf++ = mono_output;
-        i++;
-    }
-}
-
-
-/*
-Dead simple distortion effect. Takes a drive value, and a sample. 
-Then it adds gain, and clips it without elegance
-*/
-float basic_clipping(float drive, float signal) {
-
-    float clipped = signal;
-    clipped *= drive;
-
-    if (clipped < -1) return -1;
-    if (clipped > 1) return 1;
-
-    //if drive is <= 1, then there is nothing to clip
-    return signal;
-}
-
-float simple_soft_clipping(float drive, float signal) {
-
-    float driven = signal * drive;
-
-    return tanhf(driven);
+    #endif
 }
 
 static int list_detected_audio_devices() {
