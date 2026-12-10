@@ -13,6 +13,11 @@ jobs:
           name: Configure
           command: cmake -S . -B build
       - run:
+          name: Check Linux audio support was configured
+          command: |
+            grep -q '^PA_USE_ALSA:BOOL=ON' build/CMakeCache.txt || { echo "PortAudio was configured without ALSA"; exit 1; }
+            grep -q '^PA_USE_JACK:BOOL=ON' build/CMakeCache.txt || { echo "PortAudio was configured without JACK"; exit 1; }
+      - run:
           name: Build
           command: cmake --build build -j2
       - run:
