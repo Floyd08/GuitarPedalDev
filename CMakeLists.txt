@@ -57,6 +57,21 @@ if(BUILD_HOST_APP)
 	)
 	FetchContent_MakeAvailable(portaudio)
 
+	# Newer ASIO SDKs include "host/pc/asiolist.h", a path from the SDK's top folder, which
+	# PortAudio doesn't put on the include path. Find the SDK (in any letter case) and add it.
+	if(WIN32)
+		file(GLOB ASIO_HEADER
+			"${portaudio_BINARY_DIR}/[Aa][Ss][Ii][Oo][Ss][Dd][Kk]*/common/asio.h"
+			"${CMAKE_PREFIX_PATH}/[Aa][Ss][Ii][Oo][Ss][Dd][Kk]*/common/asio.h")
+		if(ASIO_HEADER)
+			list(GET ASIO_HEADER 0 ASIO_HEADER)
+			cmake_path(GET ASIO_HEADER PARENT_PATH ASIO_COMMON_DIR)
+			cmake_path(GET ASIO_COMMON_DIR PARENT_PATH ASIO_SDK_DIR)
+			target_include_directories(portaudio PRIVATE "${ASIO_SDK_DIR}")
+			message(STATUS "ASIO SDK top folder added to PortAudio's include path: ${ASIO_SDK_DIR}")
+		endif()
+	endif()
+
 endif()
 
 enable_testing()
