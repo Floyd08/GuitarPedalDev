@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   build-and-test:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     steps:
       - checkout
       # - run:
@@ -25,7 +25,7 @@ jobs:
   
   sanitize-build-and-test:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     environment:
       ASAN_OPTIONS: detect_leaks=1
     steps:
@@ -49,7 +49,7 @@ jobs:
   
   measure:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:8cb1824
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     steps:
       - checkout
       # - run:
