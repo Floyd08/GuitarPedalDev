@@ -61,18 +61,8 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Fetch the ASIO SDK
-          # PortAudio looks for a folder matching asiosdk*, and on Linux that's case-sensitive,
-          # but Steinberg's zip unpacks to ASIOSDK. So unpack it here under a lowercase name.
-          command: |
-            mkdir -p ~/asio && cd ~/asio
-            python3 -c "import urllib.request; urllib.request.urlretrieve('https://www.steinberg.net/asiosdk', 'asiosdk.zip')"
-            cmake -E tar xf asiosdk.zip && rm asiosdk.zip
-            sdk=$(dirname "$(dirname "$(find . -path '*/common/asio.h' | head -n 1)")")
-            mv "$sdk" asiosdk
-      - run:
           name: Configure (cross-compiling for Windows)
-          command: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_PREFIX_PATH=$HOME/asio
+          command: cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
       - run:
           name: Build
           command: cmake --build build-win -j2

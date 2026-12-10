@@ -55,22 +55,32 @@ if(BUILD_HOST_APP)
 		GIT_REPOSITORY https://github.com/PortAudio/portaudio
 		GIT_TAG e8138474e338f545361065776a30878022c26106			# checked last on: 2026-11-25
 	)
-	FetchContent_MakeAvailable(portaudio)
 
-	# Newer ASIO SDKs include "host/pc/asiolist.h", a path from the SDK's top folder, which
-	# PortAudio doesn't put on the include path. Find the SDK (in any letter case) and add it.
 	if(WIN32)
-		file(GLOB ASIO_HEADER
-			"${portaudio_BINARY_DIR}/[Aa][Ss][Ii][Oo][Ss][Dd][Kk]*/common/asio.h"
-			"${CMAKE_PREFIX_PATH}/[Aa][Ss][Ii][Oo][Ss][Dd][Kk]*/common/asio.h")
-		if(ASIO_HEADER)
-			list(GET ASIO_HEADER 0 ASIO_HEADER)
+		# Pin the ASIO SDK, like the other dependencies. Steinberg's /asiosdk address always serves
+		# the newest SDK, and newer ones don't build with PortAudio. Unpack it where PortAudio looks
+		# for it, in a lowercase folder: PortAudio's search is case-sensitive on Linux.
+		set(ASIO_SDK_URL "https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip")
+		set(ASIO_SDK_SHA256 "d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca")
+		set(ASIO_SDK_DIR "${FETCHCONTENT_BASE_DIR}/portaudio-build/asiosdk")
+		if(NOT EXISTS "${ASIO_SDK_DIR}/common/asio.h")
+			set(ASIO_SDK_TMP "${CMAKE_BINARY_DIR}/asiosdk-download")
+			message(STATUS "Downloading the ASIO SDK: ${ASIO_SDK_URL}")
+			file(DOWNLOAD "${ASIO_SDK_URL}" "${ASIO_SDK_TMP}/asiosdk.zip" EXPECTED_HASH SHA256=${ASIO_SDK_SHA256})
+			file(ARCHIVE_EXTRACT INPUT "${ASIO_SDK_TMP}/asiosdk.zip" DESTINATION "${ASIO_SDK_TMP}/unpacked")
+			# The SDK's top folder name has changed between releases, so find it by its contents
+			file(GLOB_RECURSE ASIO_HEADERS "${ASIO_SDK_TMP}/unpacked/asio.h")
+			list(FILTER ASIO_HEADERS INCLUDE REGEX "/common/asio\\.h$")
+			list(GET ASIO_HEADERS 0 ASIO_HEADER)
 			cmake_path(GET ASIO_HEADER PARENT_PATH ASIO_COMMON_DIR)
-			cmake_path(GET ASIO_COMMON_DIR PARENT_PATH ASIO_SDK_DIR)
-			target_include_directories(portaudio PRIVATE "${ASIO_SDK_DIR}")
-			message(STATUS "ASIO SDK top folder added to PortAudio's include path: ${ASIO_SDK_DIR}")
+			cmake_path(GET ASIO_COMMON_DIR PARENT_PATH ASIO_SDK_ROOT)
+			file(MAKE_DIRECTORY "${FETCHCONTENT_BASE_DIR}/portaudio-build")
+			file(RENAME "${ASIO_SDK_ROOT}" "${ASIO_SDK_DIR}")
+			file(REMOVE_RECURSE "${ASIO_SDK_TMP}")
 		endif()
 	endif()
+
+	FetchContent_MakeAvailable(portaudio)
 
 endif()
 
