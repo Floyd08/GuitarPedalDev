@@ -4,6 +4,7 @@ project(GuitarPedalDev LANGUAGES C CXX)
 
 # --- options
 option(ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehavourSanitizer" OFF)
+option(BUILD_HOST_APP "Build pedal_processor" ${WIN32})			# detects the OS. Switches on for Windows, off for everything else
 
 if(ENABLE_SANITIZERS AND MINGW)
     message(FATAL_ERROR "Sanitizers aren't supported with MinGW; use the Linux CI build or WSL")
@@ -31,31 +32,31 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(dr_libs)
 
-if(WIN32)
-	
-	set(PA_USE_WASAPI OFF CACHE BOOL "" FORCE)						# turn off any protocol other than ASIO, to make sure we use it
-	set(PA_USE_WDMKS OFF CACHE BOOL "" FORCE)						# testing showed ASIO is by far faster for live Audio
-	set(PA_USE_DS OFF CACHE BOOL "" FORCE)
-	set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
-	set(PA_USE_WDMKS_DEVICE_INFO OFF CACHE BOOL "" FORCE)			#without WDMKS, the standard device info won't compile
+if(BUILD_HOST_APP)
 
-elseif(LINUX)														# Linux.
+	if(WIN32)
+		
+		set(PA_USE_WASAPI OFF CACHE BOOL "" FORCE)						# turn off any protocol other than ASIO, to make sure we use it
+		set(PA_USE_WDMKS OFF CACHE BOOL "" FORCE)						# testing showed ASIO is by far faster for live Audio
+		set(PA_USE_DS OFF CACHE BOOL "" FORCE)
+		set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
+		set(PA_USE_WDMKS_DEVICE_INFO OFF CACHE BOOL "" FORCE)			#without WDMKS, the standard device info won't compile
 
-	set(PA_USE_JACK ON CACHE BOOL "" FORCE)
+	elseif(LINUX)														# Linux.
+
+		set(PA_USE_JACK ON CACHE BOOL "" FORCE)
+
+	endif()
+	set(PA_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
+	FetchContent_Declare(
+		portaudio
+		GIT_REPOSITORY https://github.com/PortAudio/portaudio
+		GIT_TAG e8138474e338f545361065776a30878022c26106			# checked last on: 2026-11-25
+	)
+	FetchContent_MakeAvailable(portaudio)
 
 endif()
-
-set(PA_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-#for linux later set(PA_USE_OSS OFF CACHE BOOL "" FORCE)
-
-FetchContent_Declare(
-	portaudio
-	GIT_REPOSITORY https://github.com/PortAudio/portaudio
-	GIT_TAG e8138474e338f545361065776a30878022c26106			# checked last on: 2026-11-25
-)
-FetchContent_MakeAvailable(portaudio)
-
-option(BUILD_HOST_APP "Build pedal_processor" ${WIN32})
 
 enable_testing()
 
@@ -121,11 +122,20 @@ target_sources(test_fx_chain PRIVATE src/tests/test_fx_chain.c)
 target_link_libraries(test_fx_chain PRIVATE unity::framework fx_core)
 target_compile_options(test_fx_chain PRIVATE -Wall -Wextra)
 
-add_executable(pedal_processor)
-target_sources(pedal_processor PRIVATE src/pedal_processor.c src/ui/ui_listener.c src/analysis/scope_tap.c src/analysis/metrics_reporter.c)
-target_include_directories(pedal_processor PRIVATE src src/ui src/analysis)
-target_link_libraries(pedal_processor PRIVATE platform dsp_lib fx_core platform metrics portaudio)
-target_compile_options(pedal_processor PRIVATE -Wall -Wextra)
+if(BUILD_HOST_APP)
+
+	add_executable(pedal_processor)
+	target_sources(pedal_processor PRIVATE src/pedal_processor.c src/ui/ui_listener.c src/analysis/scope_tap.c src/analysis/metrics_reporter.c)
+	target_include_directories(pedal_processor PRIVATE src src/ui src/analysis)
+	target_link_libraries(pedal_processor PRIVATE platform dsp_lib fx_core metrics portaudio)
+	target_compile_options(pedal_processor PRIVATE -Wall -Wextra)
+
+	if(MINGW)
+		#target_link_options(pedal_processor PRIVATE -static-libgcc -static-libstdc++)
+		target_link_options(pedal_processor PRIVATE -static)
+	endif()
+
+endif()
 
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
 add_test(NAME test_amp_model COMMAND test_amp_model)
@@ -136,25 +146,16 @@ add_test(NAME test_fx_chain COMMAND test_fx_chain)
 
 
 set(PY_SCRIPTS src/ui/control_panel.py src/analysis/spectrum.py src/analysis/oscilloscope.py)
-	set(PY_COPIES "")
-	foreach(script IN LISTS PY_SCRIPTS)
-		get_filename_component(name ${script} NAME)          # e.g. spectrum.py
-		set(dst "${CMAKE_CURRENT_BINARY_DIR}/${name}")
-		add_custom_command(
-			OUTPUT  "${dst}"
-			COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/${script}" "${dst}"
-			DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
-			COMMENT "Copying ${name} to the build directory")
-		list(APPEND PY_COPIES "${dst}")
-	endforeach()
-	add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
+set(PY_COPIES "")
+foreach(script IN LISTS PY_SCRIPTS)
+	get_filename_component(name ${script} NAME)          # e.g. spectrum.py
+	set(dst "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+	add_custom_command(
+		OUTPUT  "${dst}"
+		COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/${script}" "${dst}"
+		DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${script}"
+		COMMENT "Copying ${name} to the build directory")
+	list(APPEND PY_COPIES "${dst}")
+endforeach()
+add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
 
-# --- Windows host machine: PA + ASIO + Winsock ---
-if(WIN32)
-
-	if(MINGW)
-		#target_link_options(pedal_processor PRIVATE -static-libgcc -static-libstdc++)
-		target_link_options(pedal_processor PRIVATE -static)
-	endif()
-
-endif()
