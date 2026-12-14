@@ -66,6 +66,11 @@ jobs:
       - run:
           name: Build
           command: cmake --build build-win -j2
+      - run:
+          name: Check ASIO support was built in
+          command: |
+            x86_64-w64-mingw32-nm build-win/_deps/portaudio-build/libportaudio.a | grep ' T PaAsio_Initialize' > /dev/null \
+              || { echo "PortAudio was built without ASIO"; exit 1; }
       - store_artifacts:
           path: build-win/pedal_processor.exe
 
@@ -174,9 +179,8 @@ workflows:
       - sanitize-build-and-test
       - platform-build-windows
       - platform-build-macOS:
-          filters:
-            branches:
-              only: main
+          requires:
+            - build-and-test
       - measure:
           requires:
           - build-and-test
