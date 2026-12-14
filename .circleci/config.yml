@@ -179,9 +179,8 @@ workflows:
       - sanitize-build-and-test
       - platform-build-windows
       - platform-build-macOS:
-          filters:
-            branches:
-              only: main
+        requires:
+          - build-and-test
       - measure:
           requires:
           - build-and-test
