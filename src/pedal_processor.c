@@ -215,10 +215,10 @@ int main(int argc, char *argv[]) {
     //Initialize effect or filter parameters
 
     fx_chain chain;
-    fx_chain_init(&chain);
+    fx_chain_init(&chain, SAMPLE_RATE, FRAMES_PER_BUFFER);
 
     int build_err;
-    build_err = build_dflt_signal_config(&chain, SAMPLE_RATE, FRAMES_PER_BUFFER);
+    build_err = build_dflt_signal_config(&chain);
     if (build_err != 0) {
         fprintf(stderr, "Effects chain initialization failed\n");
         return 1;

@@ -222,18 +222,18 @@ static int render_samples(effects_engine* engine, const float* samples, drwav_ui
 
 static int process_and_write(effects_engine* engine, float* in_buf, float* out_buf, drwav_uint64 padded_frames, drwav_uint64 frames, const char* output_path) {
 
-	fx_chain chain;
-	fx_chain_init(&chain);
+	if (engine->prcs == NULL) {
 
-	if (fx_chain_append(&chain, engine, engine->prcs) != 0) {	// refuses a NULL process function
-
-		fprintf(stderr, "error: could not add '%s' to the chain (does its init set prcs?)\n", engine->name);
+		fprintf(stderr, "error: '%s' has no process function (does its init set prcs?)\n", engine->name);
 		return 1;
 	}
 
+	memcpy(out_buf, in_buf, padded_frames * sizeof(float));
+
 	// loop over the buffer length, and process the file through the effect
 	for (drwav_uint64 offset = 0; offset < padded_frames; offset += BUFFER_SIZE) {
-		process_fx_chain(&chain, in_buf + offset, out_buf + offset, BUFFER_SIZE);
+		
+		engine->prcs(engine, out_buf + offset, out_buf + offset, BUFFER_SIZE);
 	}
 
 	// write only the real frames; the padding stays behind
