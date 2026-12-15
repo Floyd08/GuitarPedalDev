@@ -128,9 +128,9 @@ void process_harmonic_tremolo(effects_engine* engine, float* in_buf, float* out_
 
 void harmonic_tremolo_free(effects_engine* engine) {
 
-	(void) engine;
-	// harmonic_trem_amplitude_engine* a_engine = (harmonic_trem_amplitude_engine*) engine;
-	// harmonic_trem_amplitude_engine has nothing that needs to be freed, so for the moment this is a place holder for the effects registry
+	harmonic_trem_amplitude_engine* a_engine = (harmonic_trem_amplitude_engine*) engine;
+	bq_destroy(a_engine->lpf1);
+	bq_destroy(a_engine->lpf2);
 }
 
 // classic tremollo control functions
