@@ -354,11 +354,12 @@ int main(int argc, char *argv[]) {
     // stop Telemetry
     stop_metrics_reporter();
 
-    // free the effects chain
-    fx_chain_free(&chain);
-
+    // Stop the Audio stream
     Pa_StopStream(stream);
     Pa_CloseStream(stream);
+
+    // free the effects chain
+    fx_chain_free(&chain);
     Pa_Terminate();
     
     return 0;
