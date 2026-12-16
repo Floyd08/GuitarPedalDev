@@ -9,10 +9,10 @@ const ControlDef tremolo_controls[TRM_NUM_CONTROLS] = {
 };
 
 const ControlDef harmonic_tremolo_controls[TRM_NUM_CONTROLS] = {
-	[TRM_CTRL_RATE] = {.name = "trm_rate", .label = "Rate", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_RATE_SET, .update_func = set_harmonic_trem_rate, .units = "Hz" },
-	[TRM_CTRL_DEPTH] = {.name = "trm_depth", .label = "Depth", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_DEPTH_SET, .update_func = set_harmonic_trem_depth, .units = "dB" },
-	[TRM_CTRL_WET] = {.name = "trm_wet", .label = "Dry/Wet", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_WET_SET, .update_func = set_harmonic_trem_wet, .units = "" },
-	[TRM_CTRL_BYPASS] = { .name = "trm_bypass", .label = "Bypass", .type = CTRL_SWITCH, .row = AMPLITUDE_ROW_NUM, .default_value = OFF, .update_func = set_harmonic_trem_bypass, .units = "" }
+	[HRMTRM_CTRL_RATE] = {.name = "hrm_trm_rate", .label = "Rate", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_RATE_SET, .update_func = set_harmonic_trem_rate, .units = "Hz" },
+	[HRMTRM_CTRL_DEPTH] = {.name = "hrm_trm_depth", .label = "Depth", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_DEPTH_SET, .update_func = set_harmonic_trem_depth, .units = "dB" },
+	[HRMTRM_CTRL_WET] = {.name = "hrm_trm_wet", .label = "Dry/Wet", .type = CTRL_KNOB, .row = AMPLITUDE_ROW_NUM, .default_value = DFLT_TRM_WET_SET, .update_func = set_harmonic_trem_wet, .units = "" },
+	[HRMTRM_CTRL_BYPASS] = { .name = "hrm_trm_bypass", .label = "Bypass", .type = CTRL_SWITCH, .row = AMPLITUDE_ROW_NUM, .default_value = OFF, .update_func = set_harmonic_trem_bypass, .units = "" }
 };
 
 // classic tremolo functions

@@ -9,12 +9,12 @@
 
 // maintains a list of ALL effects in the fixed order, and records if they are active
 static const char* const ordered_effects[] = {
-	"EQ", "compressor", "distortion", "bitcrush", "tube_amp_head", "phaser", "chorus", "flanger",
-	"delay", "freeverb_reverb", "harmonic_tremolo", "tremolo", "amp_cab", "master"
+	"EQ", "compressor", "distortion", "bitcrusher", "tube_amp_head", "phaser", "chorus", "flanger",
+	"delay", "freeverb_reverb", "harmonic_tremolo", "tremolo", "tube_amp_cab", "master_effects"
 };
 
 // used to set up the default signal chain
-static const char* const dflt_signal_config[] = {"compressor", "distortion", "tube_amp_head", "phaser", "freeverb_reverb", "tremolo", "amp_cab", "master"};
+static const char* const dflt_signal_config[] = {"compressor", "distortion", "tube_amp_head", "phaser", "freeverb_reverb", "tremolo", "tube_amp_cab", "master_effects"};
 static const int dflt_num_effects = sizeof(dflt_signal_config) / sizeof(dflt_signal_config[0]);
 
 typedef struct {
@@ -38,6 +38,7 @@ void fx_chain_free(fx_chain* chain);
 void process_fx_chain(fx_chain* chain, const float* in_buf, float* out_buf, int buffer_size);
 
 fx_module* fx_chain_get_module(fx_chain* chain, int index);
+effects_engine* get_fx_pointer(int index);
 int fx_chain_get_count(fx_chain* chain);
 
 int add_fx(const char* effect_name);

@@ -1,8 +1,12 @@
-"""Control panel that builds itself from controls.json, written by the effect program.
+"""Control panel for the effect program. It builds itself from the effect program's own
+description of its effects, and lets you switch effects on and off while it runs.
 
-The effect program (C) declares its controls and writes them to controls.json
-when it starts. This panel reads that file, creates one widget per control, and
-sends each control's value back to the effect over UDP as a line of text:
+When it starts, the panel asks the effect program (C) to describe its effects by
+sending "!describe" over UDP. The effect program replies with one description per
+effect: its name, colour, whether it is switched on, and its controls, with their
+current values. The panel shows the switched-on effects, each as an outline
+around its controls, with the effect's name on the top left in its colour. It
+sends each control's value to the effect as a line of text:
 
     "gain 0.500"        (values are normalized, 0.0 to 1.0)
 
@@ -14,36 +18,43 @@ control's setter actually applied, in real units:
 
     "trm_rate 1.57"     (shown under the percentage as "1.57 Hz")
 
-Only controls with "units" in controls.json get this value line.
+Only controls with "units" get this value line.
 
-controls.json also lists the control sets ("groups"), one per effect. Each set
-is drawn as an outline around its controls, with the set's label on the top
-left. The outline and the label share the set's colour.
+The bar along the top
+    Effects     a menu with a tick box for every effect. Ticking one asks the
+                effect program to switch it on ("!effect on <name>"), unticking
+                asks for it to be switched off. The tick shows what the effect
+                program has confirmed ("!active 1 <name>"), and the request is
+                repeated until it does. If nothing is confirmed within a few
+                seconds (the audio isn't running, say), the tick goes back.
+                The menu stays open, so several effects can be switched in one
+                go: click outside it, or press Esc, to close it.
+    Regenerate  rebuilds the panel to show the effects that are switched on.
+                Until then, an effect that was switched off is greyed out, and
+                one that was switched on isn't shown yet. The button is
+                highlighted whenever the panel is out of date.
 
-If controls.json doesn't exist yet, the panel waits and checks once a second, so
-you can start the panel and the effect program in either order.
+Until the effect program replies, the panel keeps asking, so you can start the
+panel and the effect program in either order.
 
 Runs on Windows, macOS and Linux.
 Requires: PySide6 (pip install PySide6)
-Run:      python control_panel.py [--controls controls.json] [--host 127.0.0.1] [--port 9001]
+Run:      python control_panel.py [--host 127.0.0.1] [--port 9001]
           (on macOS and Linux the command is usually python3)
-
-(The default controls.json is looked for in the folder you run this from, which
-is also where the effect program writes it if you run that from the same folder.
-Otherwise, point --controls at the file.)
 """
 import argparse
 import json
 import math
 import socket
 import sys
+import time
 
 from PySide6.QtCore import QSize, QSocketNotifier, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QDial, QFrame, QGridLayout,
-                               QGroupBox, QScrollArea, QSizePolicy,
-                               QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-                               QWidget)
+                               QGroupBox, QHBoxLayout, QLabel, QMenu,
+                               QPushButton, QScrollArea, QSizePolicy,
+                               QToolButton, QVBoxLayout, QWidget)
 
 
 # ---------------------------------------------------------------------------
@@ -240,7 +251,7 @@ class Switch(QWidget):
         self.valueChanged.emit(self.value())
 
 
-# The control types the panel knows how to draw. The "type" in controls.json
+# The control types the panel knows how to draw. The "type" in a description
 # picks the widget from this table. To support a new kind of control, write a
 # widget class like the ones above and add it here.
 WIDGETS = {"knob": Knob, "switch": Switch, "rotary": Rotary}
@@ -251,14 +262,20 @@ WIDGETS = {"knob": Knob, "switch": Switch, "rotary": Rotary}
 # effect's name on the top left. The outline and the name share one colour.
 # ---------------------------------------------------------------------------
 DEFAULT_GROUP_COLOR = "gray"        # used when a set has no colour, or one Qt doesn't know
+SWITCHED_OFF_COLOR = "#a0a0a0"      # the outline and name of an effect that has been switched off
 
 
 class ControlGroup(QGroupBox):
     """A box around one set of controls. Inside, the controls are laid out in
-    rows. With outlined=False it draws nothing, and just holds the controls."""
+    rows. With outlined=False it draws nothing, and just holds the controls.
+
+    set_switched_on(False) greys the box and its controls out, and adds
+    "(off)" to its name, for an effect that has been switched off since the
+    panel was last built."""
 
     def __init__(self, label="", color=DEFAULT_GROUP_COLOR, outlined=True):
         super().__init__(label if outlined else "")
+        self.label = label
         if outlined:
             # "QGroupBox::title" is the label. Putting it in the top margin
             # makes it sit on the outline, which breaks around the text.
@@ -278,10 +295,20 @@ class ControlGroup(QGroupBox):
                     padding: 0 6px;
                     color: {color};
                 }}
+                QGroupBox:disabled {{
+                    border-color: {SWITCHED_OFF_COLOR};
+                }}
+                QGroupBox::title:disabled {{
+                    color: {SWITCHED_OFF_COLOR};
+                }}
             """)
         else:
             self.setStyleSheet("QGroupBox { border: none; }")
         self.rows = {}                  # row number -> the QHBoxLayout for that row
+
+    def set_switched_on(self, on):
+        self.setEnabled(on)
+        self.setTitle(self.label if on else f"{self.label}  (off)")
 
     def row(self, number):
         """The layout for one row of this set, made the first time it's asked for."""
@@ -386,12 +413,12 @@ def arrange(boxes):
 
 
 # ---------------------------------------------------------------------------
-# Reading controls.json
+# Reading the effect program's descriptions
 # ---------------------------------------------------------------------------
 def clean_color(text):
-    """Turn a colour from the file into the form "#rrggbb". Accepts anything Qt
-    understands: "#d98c2b", "#f80", or a name like "orange" or "steelblue".
-    A missing or unknown colour becomes the default."""
+    """Turn a colour from a description into the form "#rrggbb". Accepts
+    anything Qt understands: "#d98c2b", "#f80", or a name like "orange" or
+    "steelblue". A missing or unknown colour becomes the default."""
     if text is not None:
         color = QColor(str(text))
         if color.isValid():
@@ -400,22 +427,9 @@ def clean_color(text):
     return QColor(DEFAULT_GROUP_COLOR).name()
 
 
-def clean_group(group):
-    """Check one entry from the "groups" list. Always returns a usable dict:
-    a missing label becomes "" and a missing colour becomes the default."""
-    if not isinstance(group, dict):
-        group = {}
-    label = group.get("label")
-    return {
-        "label": "" if label is None else str(label),
-        # The file may spell the key either way.
-        "color": clean_color(group.get("colour", group.get("color"))),
-    }
-
-
 def clean_spec(spec):
-    """Check one entry from the file. Returns a tidy dict with any missing
-    fields filled in, or None (with a message) if the entry is unusable."""
+    """Check one control from a description. Returns a tidy dict with any
+    missing fields filled in, or None (with a message) if it is unusable."""
     try:
         name = str(spec["name"])
         kind = spec.get("type", "knob")
@@ -423,60 +437,106 @@ def clean_spec(spec):
             raise ValueError(f"unknown control type {kind!r}")
         # None (or missing) means no value line; "" means a number with no units.
         units = spec.get("units")
-        # Which entry of the "groups" list this control belongs to. None (or
-        # missing) means it isn't in a set, and gets no outline.
-        group = spec.get("group")
         # Only a rotary has positions, and it needs at least two.
         positions = None
         if kind == "rotary":
             positions = int(spec["positions"])
             if positions < 2:
                 raise ValueError(f"a rotary needs at least 2 positions, not {positions}")
+        default = min(1.0, max(0.0, float(spec.get("default", 0.5))))
         return {
             "positions": positions,
             "units": None if units is None else str(units),
-            "group": None if group is None else int(group),
             "name": name,
             "label": str(spec.get("label", name)),
             "type": kind,
             "row": int(spec.get("row", 0)),
-            "default": min(1.0, max(0.0, float(spec.get("default", 0.5)))),
+            "default": default,
+            # Where the control is now, in the effect program. The panel starts
+            # its widget there, so building the panel never moves a control.
+            "value": min(1.0, max(0.0, float(spec.get("value", default)))),
         }
     except (KeyError, TypeError, ValueError, AttributeError) as e:
         print(f"Skipping control {spec!r}: {e!r}", file=sys.stderr)
         return None
 
 
-def load_controls(path):
-    """Read the controls and their groups from the file. Returns (specs, groups),
-    two lists of tidy dicts, or None if the file isn't there yet, isn't valid,
-    or has no usable controls (for example, if the effect program is still in
-    the middle of writing it). A file with no "groups" gives an empty list."""
+def clean_effect(data):
+    """Read one effect's description (the bytes of one datagram). Returns a tidy
+    dict, or None if it isn't a usable description:
+        name, color, active  the effect's name, colour, and whether it is on
+        number, total        which description this is, and how many there are
+        session              which run of the effect program it came from
+        controls             its controls, as tidy dicts (see clean_spec)"""
     try:
-        with open(path, encoding="utf-8") as f:
-            raw = json.load(f)
-        groups = [clean_group(g) for g in raw.get("groups", [])]
-        specs = [s for s in (clean_spec(r) for r in raw["controls"]) if s is not None]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raw = json.loads(data.decode("utf-8"))
+        number, total = int(raw["effect"]), int(raw["effects"])
+        if not 0 <= number < total:
+            return None
+        controls = [s for s in (clean_spec(c) for c in raw.get("controls", [])) if s is not None]
+        return {
+            "name": str(raw["name"]),
+            "color": clean_color(raw.get("colour", raw.get("color"))),
+            "active": bool(raw.get("active", False)),
+            "number": number,
+            "total": total,
+            "session": raw.get("session"),
+            "controls": controls,
+        }
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError, AttributeError):
         return None
-    if not specs:
-        return None
-    # A control that points at a group the file doesn't list is left ungrouped.
-    for spec in specs:
-        if spec["group"] is not None and not 0 <= spec["group"] < len(groups):
-            spec["group"] = None
-    return specs, groups
+
+
+# ---------------------------------------------------------------------------
+# The Effects menu
+# ---------------------------------------------------------------------------
+class StayOpenMenu(QMenu):
+    """A menu that stays open when one of its tick boxes is clicked, so several
+    effects can be switched in one go. Clicking outside it, or Esc, closes it."""
+
+    def mouseReleaseEvent(self, event):
+        action = self.activeAction()
+        if action is not None and action.isEnabled() and action.isCheckable():
+            action.trigger()            # ticks or unticks it, without closing the menu
+            return
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        action = self.activeAction()
+        if (event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space)
+                and action is not None and action.isEnabled() and action.isCheckable()):
+            action.trigger()
+            return
+        super().keyPressEvent(event)
 
 
 # ---------------------------------------------------------------------------
 # The panel
 # ---------------------------------------------------------------------------
+# What the panel sends to ask for the effects' descriptions, and how often it
+# asks until it has them all.
+DESCRIBE_REQUEST = b"!describe"
+DESCRIBE_RETRY_MS = 500
+# The biggest datagram UDP can carry, so any description fits.
+MAX_DATAGRAM = 65535
+# A request to switch an effect is repeated this often until the effect program
+# confirms it, and given up after REQUEST_TIMEOUT_S.
+REQUEST_RESEND_MS = 500
+REQUEST_TIMEOUT_S = 3.0
+# The effect program reports every effect's state once a second. If nothing at
+# all has arrived for this long, it is shown as not connected.
+NO_CONNECTION_S = 3.0
+# How long a message about a request that wasn't confirmed stays in the status line.
+NOTICE_S = 10.0
+# The Regenerate button's look while the panel is out of date.
+STALE_BUTTON_STYLE = "QPushButton { font-weight: bold; color: #1e6fd9; }"
+
+
 class ControlPanel(QWidget):
-    def __init__(self, host, port, controls_path):
+    def __init__(self, host, port):
         super().__init__()
         self.setWindowTitle("Control Panel")
         self.addr = (host, port)
-        self.controls_path = controls_path
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # Bind to any free port now, so we can receive replies before the first
         # send (on Windows, recvfrom on an unbound socket is an error).
@@ -495,27 +555,55 @@ class ControlPanel(QWidget):
         self.notifier = QSocketNotifier(self.sock.fileno(), QSocketNotifier.Read, self)
         self.notifier.activated.connect(self.receive)
 
-        # Every control, by name, across all rows. Filled in by build();
-        # send_all() loops over it.
-        self.controls = {}
+        # -- what the effect program has told us --
+        self.effects = []               # every effect's description, in the effect program's order
+        self.active = {}                # effect name -> whether the effect program says it is on
+        self.incoming = {}              # descriptions arriving: number -> description
+        self.incoming_session = None    # the run of the effect program they come from
+        self.want_description = True    # True while asking for the descriptions
+        self.last_heard = None          # when anything last arrived (time.monotonic), or None
 
-        # The sets of controls go into this grid once the file is read.
-        self.controls_area = QGridLayout()
+        # -- what the panel is showing --
+        self.controls = {}              # every control on the panel, by name. send_all() loops over it
+        self.boxes = {}                 # effect name -> its ControlGroup, for the effects on the panel
+        self.shown = set()              # the names of the effects the panel was built with
+        self.actions = {}               # effect name -> its tick box in the Effects menu
+
+        # -- requests to switch effects, waiting for the effect program to confirm them --
+        self.pending = {}               # effect name -> (True for on / False for off, when to give up)
+        self.notice = None              # (text, when it was set): a message for the status line
+
+        # The bar along the top: the Effects menu and the Regenerate button.
+        self.effects_menu = StayOpenMenu(self)
+        self.effects_button = QToolButton()
+        self.effects_button.setText("Effects")
+        self.effects_button.setMenu(self.effects_menu)
+        self.effects_button.setPopupMode(QToolButton.InstantPopup)
+        self.effects_button.setEnabled(False)           # until the effects are known
+        self.regenerate_button = QPushButton("Regenerate")
+        self.regenerate_button.setToolTip("Rebuild the panel to show the effects that are switched on")
+        self.regenerate_button.clicked.connect(self.regenerate)
+        self.regenerate_button.setEnabled(False)
+        top_bar = QHBoxLayout()
+        top_bar.addWidget(self.effects_button)
+        top_bar.addWidget(self.regenerate_button)
+        top_bar.addStretch()
+
         self.status = QLabel()
         self.status.setAlignment(Qt.AlignCenter)
         self.status.setStyleSheet("color: gray;")
 
-        # The grid sits inside a scroll area. The window is sized to fit the
-        # screen (see fit_to_screen), and the knobs shrink to fit it. Only if
-        # they would have to shrink below DIAL_SMALLEST does a scroll bar appear.
-        self.content = QWidget()
-        self.content.setLayout(self.controls_area)
+        # The sets of controls go into a grid, which sits inside a scroll area.
+        # The window is sized to fit the screen (see fit_to_screen), and the
+        # knobs shrink to fit it. Only if they would have to shrink below
+        # DIAL_SMALLEST does a scroll bar appear. Each rebuild makes a new grid.
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)        # the grid follows the window's size
         self.scroll.setFrameShape(QFrame.NoFrame)
-        self.scroll.setWidget(self.content)
+        self.new_grid()
 
         layout = QVBoxLayout(self)
+        layout.addLayout(top_bar)
         layout.addWidget(self.scroll)
         layout.addWidget(self.status)
 
@@ -524,62 +612,265 @@ class ControlPanel(QWidget):
         self.heartbeat = QTimer(self)
         self.heartbeat.timeout.connect(self.send_all)
 
-        # Until the file shows up, check for it once a second.
-        self.poll = QTimer(self)
-        self.poll.timeout.connect(self.try_load)
-        self.poll.start(1000)
-        self.try_load()
+        # Ask for the descriptions until they have all arrived.
+        self.describe_timer = QTimer(self)
+        self.describe_timer.timeout.connect(self.request_description)
+        self.describe_timer.start(DESCRIBE_RETRY_MS)
 
-    def try_load(self):
-        loaded = load_controls(self.controls_path)
-        if loaded is None:
-            self.status.setText(f"Waiting for {self.controls_path} (start the effect program)...")
+        # Repeat (or give up on) requests to switch effects, and keep the status
+        # line up to date.
+        self.request_timer = QTimer(self)
+        self.request_timer.timeout.connect(self.check_requests)
+        self.request_timer.start(REQUEST_RESEND_MS)
+
+        self.request_description()
+        self.update_status()
+
+    # -- talking to the effect program -------------------------------------
+    def sendto(self, data):
+        try:
+            self.sock.sendto(data, self.addr)
+        except OSError:
+            pass  # nothing to do if the send fails; the next one retries
+
+    def send(self, name, value):
+        self.sendto(f"{name} {value:.3f}".encode("ascii"))
+
+    def send_all(self):
+        for name, widget in self.controls.items():
+            self.send(name, widget.value())
+
+    def request_description(self):
+        if self.want_description:
+            self.sendto(DESCRIBE_REQUEST)
+
+    def receive(self):
+        """Read every waiting message from the effect program:
+            {...}                one effect's description
+            "!active 1 <name>"   an effect's state
+            "<name> <value>"     a control's applied value, shown under it
+        Anything malformed or unknown is ignored."""
+        while True:
+            try:
+                data, _sender = self.sock.recvfrom(MAX_DATAGRAM)
+            except (BlockingIOError, InterruptedError):
+                return                  # nothing more waiting
+            except OSError:
+                return                  # e.g. a reset on Windows; the next message will come through
+            self.last_heard = time.monotonic()
+            if data.startswith(b"{"):
+                self.on_description(data)
+            elif data.startswith(b"!active "):
+                try:
+                    _word, state, name = data.decode("utf-8").split(" ", 2)
+                    self.on_active(name, state == "1")
+                except (UnicodeDecodeError, ValueError):
+                    pass
+            else:
+                try:
+                    name, text = data.decode("ascii").split()
+                    value = float(text)
+                except (UnicodeDecodeError, ValueError):
+                    continue
+                widget = self.controls.get(name)
+                if widget is not None:
+                    widget.set_display(value)
+
+    # -- descriptions --------------------------------------------------------
+    def on_description(self, data):
+        """Collect the effects' descriptions as they arrive. Once there is one
+        for every effect, all from the same run of the effect program, use them."""
+        if not self.want_description:
+            return                      # a late copy of descriptions we already have
+        effect = clean_effect(data)
+        if effect is None:
+            print("Ignoring an unreadable description from the effect program", file=sys.stderr)
             return
-        self.poll.stop()
-        specs, groups = loaded
-        self.build(specs, groups)
+        if effect["session"] != self.incoming_session:
+            # From a different run of the effect program (it was restarted): start again.
+            self.incoming = {}
+            self.incoming_session = effect["session"]
+        self.incoming[effect["number"]] = effect
+        if len(self.incoming) < effect["total"]:
+            return                      # more to come
 
-    def build(self, specs, groups):
-        # Make one box for each group that has controls, in the order the groups
-        # first appear in the file. Inside its box, each control goes into the
-        # row its spec asks for. Controls with no group share a box with no outline.
-        boxes = {}
-        for spec in specs:
-            number = spec["group"]
-            if number not in boxes:
-                if number is None:
-                    boxes[number] = ControlGroup(outlined=False)
-                else:
-                    boxes[number] = ControlGroup(groups[number]["label"], groups[number]["color"])
-            self.add_control(boxes[number].row(spec["row"]), spec)
+        self.want_description = False
+        self.effects = [self.incoming[n] for n in range(effect["total"])]
+        self.incoming = {}
+        for e in self.effects:
+            self.active[e["name"]] = e["active"]
+        self.build_menu()
+        self.build()
 
-        for box in boxes.values():
+    def regenerate(self):
+        """Ask for the descriptions again. When they have all arrived, the panel
+        is rebuilt with the effects that are switched on, with every control
+        where it is now."""
+        self.want_description = True
+        self.incoming = {}
+        self.request_description()
+        self.update_status()
+
+    # -- the Effects menu ----------------------------------------------------
+    def build_menu(self):
+        self.effects_menu.clear()
+        self.actions = {}
+        for e in self.effects:
+            action = self.effects_menu.addAction(e["name"])
+            action.setCheckable(True)
+            if not e["controls"]:
+                action.setToolTip("This effect has no controls to show")
+            # "triggered" only comes from the user, never from setChecked(), so
+            # showing a confirmed state can't send a request by mistake.
+            action.triggered.connect(lambda on, n=e["name"]: self.request_effect(n, on))
+            self.actions[e["name"]] = action
+            self.show_effect_state(e["name"])
+        self.effects_button.setEnabled(bool(self.effects))
+        self.regenerate_button.setEnabled(True)
+
+    def show_effect_state(self, name):
+        """Make an effect's tick box match what is known about it: ticked if it
+        is on, or if it has been asked to switch on and that is still waiting
+        for confirmation. A waiting request is spelled out after the name."""
+        action = self.actions.get(name)
+        if action is None:
+            return
+        if name in self.pending:
+            on = self.pending[name][0]
+            action.setChecked(on)
+            action.setText(f"{name}   (switching {'on' if on else 'off'}...)")
+        else:
+            action.setChecked(self.active.get(name, False))
+            action.setText(name)
+
+    def request_effect(self, name, on):
+        """The user ticked or unticked an effect. Ask the effect program to
+        switch it, and keep asking (see check_requests) until it confirms."""
+        self.pending[name] = (on, time.monotonic() + REQUEST_TIMEOUT_S)
+        self.sendto(f"!effect {'on' if on else 'off'} {name}".encode("utf-8"))
+        self.show_effect_state(name)
+        self.update_status()
+
+    def check_requests(self):
+        """Every REQUEST_RESEND_MS: repeat each request that is still waiting, or
+        give up on it once it has waited REQUEST_TIMEOUT_S, putting its tick back."""
+        now = time.monotonic()
+        for name, (on, deadline) in list(self.pending.items()):
+            if now >= deadline:
+                del self.pending[name]
+                self.show_effect_state(name)
+                self.notice = (f'"{name}" did not switch {"on" if on else "off"}. Is the audio running?', now)
+            else:
+                self.sendto(f"!effect {'on' if on else 'off'} {name}".encode("utf-8"))
+        self.update_status()
+
+    def on_active(self, name, on):
+        """The effect program reports an effect's state."""
+        if name not in self.actions:
+            return                      # an effect this panel doesn't know (yet)
+        self.active[name] = on
+        if name in self.pending and self.pending[name][0] == on:
+            del self.pending[name]      # confirmed
+        self.show_effect_state(name)
+        box = self.boxes.get(name)
+        if box is not None:
+            box.set_switched_on(on)
+        self.update_status()
+
+    # -- building the panel --------------------------------------------------
+    def new_grid(self):
+        """Start an empty grid for the sets of controls. Giving the scroll area
+        a new widget also deletes the old one, and every control in it."""
+        self.controls_area = QGridLayout()
+        self.content = QWidget()
+        self.content.setLayout(self.controls_area)
+        self.scroll.setWidget(self.content)
+        self.controls = {}
+        self.boxes = {}
+
+    def build(self):
+        """Build the panel from the descriptions: one box for each effect that is
+        switched on and has controls, in the effect program's order. Inside its
+        box, each control goes into the row its description asks for."""
+        self.new_grid()
+        shown = [e for e in self.effects if self.active.get(e["name"]) and e["controls"]]
+        for e in shown:
+            box = ControlGroup(e["name"], e["color"])
+            for spec in e["controls"]:
+                self.add_control(box.row(spec["row"]), spec)
             box.finish()
+            self.boxes[e["name"]] = box
+        self.shown = {e["name"] for e in shown}
 
-        # Put the boxes on the grid. arrange() decides which cells each slot
-        # covers. The boxes in a slot go side by side, each as wide as the
-        # number of controls across it.
-        columns = 0
-        for slot in arrange(list(boxes.values())):
-            band = QHBoxLayout()
-            for box in slot["boxes"]:
-                band.addWidget(box, box.widest_row())
-            self.controls_area.addLayout(band, slot["top"], slot["left"],
-                                         slot["bottom"] - slot["top"],
-                                         slot["right"] - slot["left"])
-            columns = max(columns, slot["right"])
+        if not shown:
+            empty = QLabel("No effects are switched on. Use the Effects menu, then Regenerate.")
+            empty.setAlignment(Qt.AlignCenter)
+            empty.setStyleSheet("color: gray;")
+            self.controls_area.addWidget(empty, 0, 0)
+        else:
+            # Put the boxes on the grid. arrange() decides which cells each slot
+            # covers. The boxes in a slot go side by side, each as wide as the
+            # number of controls across it.
+            columns = 0
+            for slot in arrange(list(self.boxes.values())):
+                band = QHBoxLayout()
+                for box in slot["boxes"]:
+                    band.addWidget(box, box.widest_row())
+                self.controls_area.addLayout(band, slot["top"], slot["left"],
+                                             slot["bottom"] - slot["top"],
+                                             slot["right"] - slot["left"])
+                columns = max(columns, slot["right"])
 
-        # Give every grid column an equal share of the window's width.
-        for column in range(columns):
-            self.controls_area.setColumnStretch(column, 1)
+            # Give every grid column an equal share of the window's width.
+            for column in range(columns):
+                self.controls_area.setColumnStretch(column, 1)
 
-        host, port = self.addr
-        self.status.setText(f"{len(self.controls)} controls from {self.controls_path}"
-                            f"  ->  sending to udp://{host}:{port}")
+        self.update_status()
         # Size the window once Qt has finished laying out the new controls.
         QTimer.singleShot(0, self.fit_to_screen)
         self.heartbeat.start(1000)
         self.send_all()
+
+    def add_control(self, row, spec):
+        # The widget starts where the control is now in the effect program, so
+        # building the panel (and the send_all() after it) never moves anything.
+        widget = WIDGETS[spec["type"]](spec["label"], spec["value"], spec["units"],
+                                       spec["positions"])
+        self.controls[spec["name"]] = widget
+        row.addWidget(widget)
+        # "n=name" makes this control remember its own name. Without it, every
+        # control would end up using whatever name was set last.
+        widget.valueChanged.connect(lambda v, n=spec["name"]: self.send(n, v))
+
+    def is_out_of_date(self):
+        """Whether the effects switched on differ from the ones on the panel.
+        (Effects with no controls are never on the panel, so they don't count.)"""
+        on = {e["name"] for e in self.effects if self.active.get(e["name"]) and e["controls"]}
+        return on != self.shown
+
+    def update_status(self):
+        """The status line, and the Regenerate button's highlight."""
+        host, port = self.addr
+        now = time.monotonic()
+        if self.last_heard is None:
+            parts = [f"Waiting for the effect program on udp://{host}:{port}..."]
+        elif now - self.last_heard > NO_CONNECTION_S:
+            parts = [f"No connection to the effect program (udp://{host}:{port})"]
+        else:
+            parts = [f"{len(self.controls)} controls in {len(self.shown)} effects  <->  udp://{host}:{port}"]
+
+        if self.want_description and self.effects:
+            parts.append("Regenerating...")
+        stale = bool(self.effects) and not self.want_description and self.is_out_of_date()
+        if stale:
+            parts.append("Effects have changed: press Regenerate")
+        if self.notice is not None:
+            if now - self.notice[1] < NOTICE_S:
+                parts.append(self.notice[0])
+            else:
+                self.notice = None
+        self.status.setText("     ".join(parts))
+        self.regenerate_button.setStyleSheet(STALE_BUTTON_STYLE if stale else "")
 
     def fit_to_screen(self):
         """Make the window as big as its controls want, but no bigger than the
@@ -589,13 +880,16 @@ class ControlPanel(QWidget):
         screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
 
         # The size the controls want, plus the room around them: the window's
-        # margins, the status line, and a scroll bar's width in case one appears.
-        margins = self.layout().contentsMargins()
-        spacing = self.layout().spacing()
+        # margins, the top bar, the status line, and a scroll bar's width in
+        # case one appears.
+        layout = self.layout()
+        margins = layout.contentsMargins()
+        spacing = layout.spacing()
         bar = self.scroll.verticalScrollBar().sizeHint().width()
-        want_w = self.content.sizeHint().width() + margins.left() + margins.right() + bar
+        top_bar = layout.itemAt(0).sizeHint()
+        want_w = max(self.content.sizeHint().width(), top_bar.width()) + margins.left() + margins.right() + bar
         want_h = (self.content.sizeHint().height() + margins.top() + margins.bottom()
-                  + spacing + self.status.sizeHint().height())
+                  + top_bar.height() + 2 * spacing + self.status.sizeHint().height())
 
         # The title bar and borders aren't part of the window's own size. Once
         # the window is showing, Qt knows how big they are; before that, guess.
@@ -613,55 +907,15 @@ class ControlPanel(QWidget):
         y = min(max(frame.top(), screen.top()), screen.bottom() - frame.height() + 1)
         self.move(max(x, screen.left()), max(y, screen.top()))
 
-    def add_control(self, row, spec):
-        widget = WIDGETS[spec["type"]](spec["label"], spec["default"], spec["units"],
-                                       spec["positions"])
-        self.controls[spec["name"]] = widget
-        row.addWidget(widget)
-        # "n=name" makes this control remember its own name. Without it, every
-        # control would end up using whatever name was set last.
-        widget.valueChanged.connect(lambda v, n=spec["name"]: self.send(n, v))
-
-    def send(self, name, value):
-        try:
-            self.sock.sendto(f"{name} {value:.3f}".encode("ascii"), self.addr)
-        except OSError:
-            pass  # nothing to do if the send fails; the next update retries
-
-    def send_all(self):
-        for name, widget in self.controls.items():
-            self.send(name, widget.value())
-
-    def receive(self):
-        """Read every waiting reply from the effect, and show each value under
-        its control. Anything malformed or for an unknown control is ignored."""
-        while True:
-            try:
-                data, _sender = self.sock.recvfrom(256)
-            except (BlockingIOError, InterruptedError):
-                return                  # nothing more waiting
-            except OSError:
-                return                  # e.g. a reset on Windows; the next reply will come through
-            try:
-                name, text = data.decode("ascii").split()
-                value = float(text)
-            except (UnicodeDecodeError, ValueError):
-                continue
-            widget = self.controls.get(name)
-            if widget is not None:
-                widget.set_display(value)
-
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--controls", default="controls.json",
-                   help="the file the effect program writes (default: controls.json)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=9001)
     args, qt_args = p.parse_known_args()
 
     app = QApplication([sys.argv[0]] + qt_args)
-    panel = ControlPanel(args.host, args.port, args.controls)
+    panel = ControlPanel(args.host, args.port)
     panel.show()
     sys.exit(app.exec())
 

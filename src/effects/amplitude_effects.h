@@ -33,6 +33,15 @@ enum {
 	TRM_NUM_CONTROLS
 };
 extern const ControlDef tremolo_controls[TRM_NUM_CONTROLS];
+// harmonic tremolo controls
+enum {
+	HRMTRM_CTRL_RATE,
+	HRMTRM_CTRL_DEPTH,
+	HRMTRM_CTRL_WET,
+	HRMTRM_CTRL_BYPASS,
+	HRMTRM_NUM_CONTROLS
+};
+extern const ControlDef tremolo_controls[HRMTRM_NUM_CONTROLS];
 
 typedef struct {
 

@@ -114,7 +114,7 @@ float set_sap_rvrb_bypass(effects_engine* engine, float bypass) {
 void freeverb_reverb_engine_init(freeverb_reverb_engine* r_engine, int sample_rate) {
 
 	effects_engine base;
-	effects_engine_init(&base, "freeverb reverb");
+	effects_engine_init(&base, "freeverb_reverb");
 	base.controls = freeverb_reverb_controls;
 	base.num_controls = FREEVERB_NUM_CONTROLS;
 	base.colour = "#0000FF";

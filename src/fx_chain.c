@@ -55,6 +55,10 @@ void fx_chain_free(fx_chain* chain) {
 	destroy_all_engines();
 }
 
+effects_engine* get_fx_pointer(int index) {
+	return fx_pointers[index];
+}
+
 
 // process the fx chain
 void process_fx_chain(fx_chain* chain, const float* in_buf, float* out_buf, int buffer_size) {

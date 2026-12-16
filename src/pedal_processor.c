@@ -51,10 +51,25 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
     (void) frame_count; (void) time_info;
 
     uint64_t start_us = plat_now_us();
+    fx_chain* chain = (fx_chain*)user_data;
 
     // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
     //     fprintf(stderr, "Glitch flags set! flags=0x%lx\n", (unsigned long)status_flags);
     // }
+
+    if (effect_requests_pending()) {
+        for (int i = 0; i < get_effect_count(); i++) {
+
+            int want = take_effect_request(i);          // -1 = nothing asked, 0 = off, 1 = on
+            if (want == 1 && add_fx(get_effect_name(i)) == 0) {
+                set_effect_active(i, 1);
+            }   
+            if (want == 0 && remove_fx(get_effect_name(i)) == 0) {
+                set_effect_active(i, 0);
+            }
+        }
+        rebuild_fxchain(chain);
+    }
 
     //Read atomic variables - these values are set by UI components.
     float display_value;                                                                    // sent back to the UI for the control panel display 
@@ -85,8 +100,6 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
 	const float *in = (const float *)input;
     // float* in = (float*)input;
     float* out = (float*)output;
-
-    fx_chain* chain = (fx_chain*)user_data;
 
     if (in == NULL) {
         memset(input_scratch, 0, FRAMES_PER_BUFFER * sizeof(float));
@@ -215,13 +228,42 @@ int main(int argc, char *argv[]) {
     //Initialize effect or filter parameters
 
     fx_chain chain;
-    fx_chain_init(&chain, SAMPLE_RATE, FRAMES_PER_BUFFER);
+    int chain_err = fx_chain_init(&chain, SAMPLE_RATE, FRAMES_PER_BUFFER);                  // Charlotte Bronte joke here
+    if(chain_err != 0) {
+
+        fprintf(stderr, "fx_chain init failed \n");
+        
+        Pa_Terminate();
+        return 1;
+    }
+
+    for(int i = 0; i < CHAIN_SLOTS; i++) {
+
+        effects_engine* engine = get_fx_pointer(i);
+
+        if (register_controls(engine) != 0) {
+
+            fprintf(stderr, "Could not register %s: it won't appear in the control panel\n", ordered_effects[i]);
+        }
+        else if (strcmp(engine->name, ordered_effects[i]) != 0) {
+
+            fprintf(stderr, "Engine name \"%s\" doesn't match \"%s\": the panel can't switch it\n", engine->name, ordered_effects[i]);
+        }
+    }
 
     int build_err;
     build_err = build_dflt_signal_config(&chain);
     if (build_err != 0) {
         fprintf(stderr, "Effects chain initialization failed\n");
+
+        fx_chain_free(&chain);
+        Pa_Terminate();
         return 1;
+    }
+    // switch on the controls
+    for(int i = 0; i < dflt_num_effects; i++) {
+
+        set_effect_active(find_effect(dflt_signal_config[i]), 1);
     }
 
     // // Initialize model objects
@@ -280,17 +322,17 @@ int main(int argc, char *argv[]) {
     // // append_ers[10] = fx_chain_append(&chain, &a_mod.base, process_amp_model);
     // append_ers[11] = fx_chain_append(&chain, &master_engine.base, process_master_volume);
 
-    // control registration
-    int sig_chain_count = fx_chain_get_count(&chain);
+    // control registration             THIS HAPPENS ABOVE NOW
+    // int sig_chain_count = fx_chain_get_count(&chain);
     
-    for (int i = 0; i < sig_chain_count; i++) {
+    // for (int i = 0; i < sig_chain_count; i++) {
 
-        effects_engine* engine = fx_chain_get_module(&chain, i)->engine;
-        if (engine->num_controls > 0) {
-            // for now we discard the results for register controls, later we should probably log this
-            register_controls(engine);
-        }
-    }
+    //     effects_engine* engine = fx_chain_get_module(&chain, i)->engine;
+    //     if (engine->num_controls > 0) {
+    //         // for now we discard the results for register controls, later we should probably log this
+    //         register_controls(engine);
+    //     }
+    // }
     
     
     void* chain_ptr = &chain;
@@ -304,16 +346,20 @@ int main(int argc, char *argv[]) {
    
     //Set global caching parameters
     int ctrl_count = get_control_count();                  // Once controls are registered, the shared Params will have been intialized with their default values
-    for (int i = 0; i < ctrl_count; i++) {                 // so we set the current values from those 
+    for (int i = 0; i < ctrl_count; i++) {                 // so we set the current values from those, and set the display value for the first time
 
         //current_params[i] = get_control(i);
         smoother_init(&current_params[i], get_control(i), SMTHER_ATCK_MS, SAMPLE_RATE / FRAMES_PER_BUFFER);
+        set_display_value(i, get_control_func(i)(e_points[i], get_control(i)));
     }
 
     // Next we initialize the listener thread. This thread listens for control signals from the UI components
     // and update global effects parameters with atomic writes
     if (start_control_listener() != 0) {
         fprintf(stderr, "Could not start the control listener (port 9001 in use?)\n");
+
+        fx_chain_free(&chain);
+        Pa_Terminate();
         return 1;
     }
 
@@ -331,7 +377,14 @@ int main(int argc, char *argv[]) {
     err = Pa_OpenStream(&stream, &in_params, &out_params, SAMPLE_RATE, FRAMES_PER_BUFFER, paClipOff, callback, chain_ptr);
 
     if (err != paNoError) {
+
         fprintf(stderr, "Pa_OpenStream failed: %s\n", Pa_GetErrorText(err));
+
+        stop_scope_sender();
+        stop_metrics_reporter();
+        stop_control_listener();
+
+        fx_chain_free(&chain);
         Pa_Terminate();
         return 1;
     }
@@ -345,9 +398,6 @@ int main(int argc, char *argv[]) {
     printf("Passing audio straight through. Press Enter to stop.\n");
     getchar();
 
-    // stop UI listener thread
-    stop_control_listener();
-
     // stop the analysis tools
     stop_scope_sender();
 
@@ -357,6 +407,9 @@ int main(int argc, char *argv[]) {
     // Stop the Audio stream
     Pa_StopStream(stream);
     Pa_CloseStream(stream);
+
+    // stop UI listener thread
+    stop_control_listener();
 
     // free the effects chain
     fx_chain_free(&chain);
