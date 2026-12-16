@@ -15,16 +15,6 @@
 #include "test_signals.h"
 #include "metrics.h"
 #include "metrics_reporter.h"
-#include "master_effects.h"
-#include "gain_effects.h"
-#include "EQ_effects.h"
-#include "compressor_effects.h"
-#include "amplitude_effects.h"
-#include "delay_effects.h"
-#include "modulation_effects.h"
-#include "reverb_effects.h"
-#include "bitcrush_effects.h"
-#include "amp_model.h"
 
 // #define UPDATE_INTERVAL         6                   // The number of controls that are checked and possibly updated per callback cycle
 
@@ -52,10 +42,6 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
 
     uint64_t start_us = plat_now_us();
     fx_chain* chain = (fx_chain*)user_data;
-
-    // if (status_flags & (paInputUnderflow | paInputOverflow | paOutputUnderflow | paOutputOverflow)) {
-    //     fprintf(stderr, "Glitch flags set! flags=0x%lx\n", (unsigned long)status_flags);
-    // }
 
     if (effect_requests_pending()) {
         for (int i = 0; i < get_effect_count(); i++) {
@@ -98,7 +84,6 @@ static int callback(const void *input, void *output, unsigned long frame_count, 
     }
     
 	const float *in = (const float *)input;
-    // float* in = (float*)input;
     float* out = (float*)output;
 
     if (in == NULL) {
@@ -195,11 +180,6 @@ int main(int argc, char *argv[]) {
         m2_out = find_device_by_name_and_api(argv[2], 0, platformAPI);
     }
 
-	/* Force ASIO specifically, rather than trusting the default device */
-    // PaDeviceIndex m2_in = find_device_by_name_and_api("MOTU M Series", 1, paASIO);
-    // PaDeviceIndex m2_out = find_device_by_name_and_api("MOTU M Series", 0, paASIO);
-    
-
     if (m2_in == paNoDevice || m2_out == paNoDevice) {
         // fprintf(stderr, "Could not find M2 under ASIO host API.\n");
         fprintf(stderr, "Could not find specified Audio Device.\n");
@@ -207,26 +187,21 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // const PaDeviceInfo *in_info = Pa_GetDeviceInfo(m2_in);
-    // const PaDeviceInfo *out_info = Pa_GetDeviceInfo(m2_out);
 
     PaStreamParameters in_params = {
         .device = m2_in,
         .channelCount = NUM_IN_CHANNELS,
         .sampleFormat = paFloat32,
         .suggestedLatency = (double)FRAMES_PER_BUFFER / SAMPLE_RATE,
-        // .suggestedLatency = in_info->defaultLowInputLatency,
     };
     PaStreamParameters out_params = {
         .device = m2_out,
         .channelCount = NUM_OUT_CHANNELS,
         .sampleFormat = paFloat32,
         .suggestedLatency = (double)FRAMES_PER_BUFFER / SAMPLE_RATE,
-        // .suggestedLatency = out_info->defaultLowOutputLatency,
     };
 
-    //Initialize effect or filter parameters
-
+    //Initialize effects
     fx_chain chain;
     int chain_err = fx_chain_init(&chain, SAMPLE_RATE, FRAMES_PER_BUFFER);                  // Charlotte Bronte joke here
     if(chain_err != 0) {
@@ -266,83 +241,8 @@ int main(int argc, char *argv[]) {
         set_effect_active(find_effect(dflt_signal_config[i]), 1);
     }
 
-    // // Initialize model objects
-    // compressor_engine c_engine;
-    // compressor_init(&c_engine, SAMPLE_RATE);
-    // gain_engine g_engine;
-    // build_fav_distort_1(&g_engine, SAMPLE_RATE, FRAMES_PER_BUFFER);
-    // // stage_testing(&g_engine, SAMPLE_RATE, FRAMES_PER_BUFFER);
-    // EQ_engine eq_engine;
-    // EQ_init(&eq_engine, SAMPLE_RATE);
-    // delay_engine dl_engine;
-    // delay_engine_init(&dl_engine, SAMPLE_RATE, FRAMES_PER_BUFFER);
-    // bit_engine b_engine;
-    // bitcrush_init(&b_engine, SAMPLE_RATE);
-    // // series_ap_reverb_engine r_engine;
-    // // series_ap_reverb_engine_init(&r_engine, SAMPLE_RATE);
-    // freeverb_reverb_engine r_engine;
-    // freeverb_reverb_engine_init(&r_engine, SAMPLE_RATE);
-    // // chorus_modulation_engine m_engine;
-    // // chorus_modulation_init(&m_engine, SAMPLE_RATE);
-    // // flanger_modulation_engine m_engine;
-    // // flanger_modulation_init(&m_engine, SAMPLE_RATE);
-    // phaser_modulation_engine m_engine;
-    // phaser_modulation_init(&m_engine, SAMPLE_RATE);
-    // tremolo_amplitude_engine a_engine;
-    // tremolo_amplitude_init(&a_engine, SAMPLE_RATE);
-    // // harmonic_trem_amplitude_engine a_engine;
-    // // harmonic_tremolo_amplitude_init(&a_engine, SAMPLE_RATE);
-    
-    // amp_model a_mod;
-    // amp_model_init(&a_mod, SAMPLE_RATE, FRAMES_PER_BUFFER);
-    // amp_head a_head;
-    // amp_head_init(&a_head, SAMPLE_RATE, FRAMES_PER_BUFFER);
-    // amp_cab a_cab;
-    // amp_cab_init(&a_cab, SAMPLE_RATE);
-    // master_effects_engine master_engine;
-    // master_effects_init(&master_engine, FRAMES_PER_BUFFER);
-
-
-    // // append the effects modules to the fx_chain
-    // int append_ers[MAX_EFFECTS] = {0};
-    // append_ers[0] = fx_chain_append(&chain, &c_engine.base, process_compressor);
-    // append_ers[1] = fx_chain_append(&chain, &g_engine.base, process_gain);
-    // // append_ers[2] = fx_chain_append(&chain, &eq_engine.base, process_EQ);
-    // // append_ers[3] = fx_chain_append(&chain, &b_engine.base, process_bitcrush);
-    // append_ers[4] = fx_chain_append(&chain, &a_head.base, process_amp_head);
-    // // append_ers[5] = fx_chain_append(&chain, &m_engine.base, process_chorus);
-    // // append_ers[5] = fx_chain_append(&chain, &m_engine.base, process_flanger);
-    // append_ers[5] = fx_chain_append(&chain, &m_engine.base, process_phaser);
-    // // append_ers[6] = fx_chain_append(&chain, &r_engine.base, process_series_ap_reverb);
-    // append_ers[6] = fx_chain_append(&chain, &r_engine.base, process_freeverb);
-    // // append_ers[7] = fx_chain_append(&chain, &dl_engine.base, process_delay);
-    // append_ers[7] = fx_chain_append(&chain, &a_engine.base, process_tremolo);
-    // // append_ers[7] = fx_chain_append(&chain, &a_engine.base, process_harmonic_tremolo);
-    // append_ers[10] = fx_chain_append(&chain, &a_cab.base, process_amp_cab);
-    // // append_ers[10] = fx_chain_append(&chain, &a_mod.base, process_amp_model);
-    // append_ers[11] = fx_chain_append(&chain, &master_engine.base, process_master_volume);
-
-    // control registration             THIS HAPPENS ABOVE NOW
-    // int sig_chain_count = fx_chain_get_count(&chain);
-    
-    // for (int i = 0; i < sig_chain_count; i++) {
-
-    //     effects_engine* engine = fx_chain_get_module(&chain, i)->engine;
-    //     if (engine->num_controls > 0) {
-    //         // for now we discard the results for register controls, later we should probably log this
-    //         register_controls(engine);
-    //     }
-    // }
-    
-    
     void* chain_ptr = &chain;
 
-    // for (int i = 0; i < MAX_EFFECTS; i++) {
-       
-    //     if (append_ers[i] == 1) {
-    //         fprintf(stderr, "Error building fx_chain, at index: %d\n", i);
-    //     }
-    // }
    
     //Set global caching parameters
     int ctrl_count = get_control_count();                  // Once controls are registered, the shared Params will have been intialized with their default values
