@@ -2,10 +2,8 @@
 #include <string.h>
 #include <math.h>
 #include <stdatomic.h>
-// #include <windows.h>
 #include "platform.h"
 #include <portaudio.h>
-// #include <pa_asio.h>
 #include "pedal_processor.h"
 #include "fx_chain.h"
 #include "control_def.h"
