@@ -66,6 +66,7 @@ void delay_free(effects_engine* engine) {
 
 	r_buffer_free(&dl_engine->r_buf);
 	bq_destroy(dl_engine->low_pass);
+	free(dl_engine->delay_scratch);
 }
 
 int ms_to_samples(int time_ms, int sample_rate) {

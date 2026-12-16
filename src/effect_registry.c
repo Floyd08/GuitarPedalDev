@@ -83,7 +83,7 @@ const fx_reg fx_registry[] = {
 	{ .name = "compressor", .size = sizeof(compressor_engine), .start_the_func = init_compressor },
 	{ .name = "EQ", .size = sizeof(EQ_engine), .start_the_func = init_EQ },
 	{ .name = "distortion", .size = sizeof(gain_engine), .start_the_func = init_gain },
-	{ .name = "bitcrush", .size = sizeof(bit_engine), .start_the_func = init_bitcrush },
+	{ .name = "bitcrusher", .size = sizeof(bit_engine), .start_the_func = init_bitcrush },
 	{ .name = "tube_amp_head", .size = sizeof(amp_head), .start_the_func = init_amp_head },
 	{ .name = "chorus", .size = sizeof(chorus_modulation_engine), .start_the_func = init_chorus },
 	{ .name = "flanger", .size = sizeof(flanger_modulation_engine), .start_the_func = init_flanger },
@@ -93,9 +93,9 @@ const fx_reg fx_registry[] = {
 	{ .name = "freeverb_reverb", .size = sizeof(freeverb_reverb_engine), .start_the_func = init_freeverb_reverb },
 	{ .name = "tremolo", .size = sizeof(tremolo_amplitude_engine), .start_the_func = init_tremolo },
 	{ .name = "harmonic_tremolo", .size = sizeof(harmonic_trem_amplitude_engine), .start_the_func = init_harmonic_trem},
-	{ .name = "amp_cab", .size = sizeof(amp_cab), .start_the_func = init_amp_cab },
+	{ .name = "tube_amp_cab", .size = sizeof(amp_cab), .start_the_func = init_amp_cab },
 	{ .name = "amp_model", .size = sizeof(amp_model), .start_the_func = init_amp_model },
-	{ .name = "master", .size = sizeof(master_effects_engine), .start_the_func = init_master }
+	{ .name = "master_effects", .size = sizeof(master_effects_engine), .start_the_func = init_master }
 };
 
 // Counted from the table, so it can never disagree with it

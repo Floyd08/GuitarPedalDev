@@ -8,7 +8,7 @@ typedef void (*free_func)(effects_engine*);
 
 struct effects_engine {
 
-	const char* name;
+	const char* name;						// this name needs to match the name given in effect_registry.h and fx_chain.h
 	const ControlDef* controls;
 	int num_controls;
 	const char* colour;
