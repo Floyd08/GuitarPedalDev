@@ -39,7 +39,7 @@ You can start it before or after pedal_processor with:
 	python control_panel.py (python3 on macOS and Linux)
 You can also run oscilloscope.py, to start the UI for the analysis tools so you can visualise the wave form, examine the frequency spectrum, and run test signals through the effects chain.
 
-The app will load the default signal chain (Compressor > Distortion > Amp Head > Phaser > Reverb > Tremolo > Amp Cab > Master_effects), and for the moment the UI has no way to change that, so to access other effects you would have to edit this in main, in pedal_processor.c. A future update will make this possible from the UI.
+The app will load the default signal chain (Compressor > Distortion > Amp Head > Phaser > Reverb > Tremolo > Amp Cab > Master_effects) but you can use the effects menu at the top left of the window to toggle on or off effects at will.
 
 
 # Application structure in brief:
