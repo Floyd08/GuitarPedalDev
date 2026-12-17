@@ -1,0 +1,46 @@
+# 1. base image, pinned
+FROM ubuntu:26.04
+
+# Renode release to install, and the SHA256 of its portable package.
+# To upgrade: change both, taking the hash from the release page on GitHub.
+ARG RENODE_VERSION=1.17.0
+ARG RENODE_SHA256=4ba7c68b59e2447f188ef4b4b112fcccd2802582c460beedceb63b84e5605a5f
+
+ENV LANG=C.UTF-8
+
+# 2. switch to root, because the base image starts as a non-root user
+#    libicu-dev brings in ICU, which the .NET runtime inside Renode uses for text handling
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc-arm-none-eabi \
+        libnewlib-arm-none-eabi \
+        cmake \
+        make \
+        git \
+        curl \
+        ca-certificates \
+        python3 \
+        python3-venv \
+        libicu-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 3. Renode, from its portable release package, which carries its own .NET runtime.
+#    sha256sum -c fails the build if the download is not exactly the file we pinned.
+RUN curl -fsSL -o /tmp/renode.tar.gz \
+
+"https://github.com/renode/renode/releases/download/v${RENODE_VERSION}/renode-${RENODE_VERSION}.linux-portable.tar.gz" \
+    && echo "${RENODE_SHA256}  /tmp/renode.tar.gz" | sha256sum -c - \
+    && mkdir -p /opt/renode \
+    && tar xzf /tmp/renode.tar.gz -C /opt/renode --strip-components=1 \
+    && rm /tmp/renode.tar.gz
+ENV PATH="/opt/renode:${PATH}"
+
+# 4. Robot Framework and the other Python packages renode-test needs,
+#    in a virtual environment so pip leaves the system Python alone
+RUN python3 -m venv /opt/renode-venv \
+    && /opt/renode-venv/bin/pip install --no-cache-dir -r /opt/renode/tests/requirements.txt
+ENV PATH="/opt/renode-venv/bin:${PATH}"
+
+WORKDIR /work
+
+LABEL org.opencontainers.image.source=https://github.com/Floyd08/GuitarPedalDev \
+      org.opencontainers.image.description="Embedded toolchain: arm-none-eabi-gcc, CMake and Renode"
