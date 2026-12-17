@@ -113,7 +113,7 @@ int profile_effect(const char* effect_name) {
 	qsort(runs, NUM_TEST_RUNS, sizeof(float), compare_floats);
 	median_run_us = runs[MEDIAN_INDEX];
 
-	printf("effect: %-17s --- median: %.3fus --- worst: %.3fus --- %.3f%% of budget\n", effect_name, median_run_us, worst_run_us, (median_run_us / BUDGET_US) * 100 );
+	printf("effect: %-17s --- median: %-12.3fus --- worst: %-12.3fus --- %-12.3f%% of budget\n", effect_name, median_run_us, worst_run_us, (median_run_us / BUDGET_US) * 100 );
 
 	destroy_engine(engine);
 	return 0;
