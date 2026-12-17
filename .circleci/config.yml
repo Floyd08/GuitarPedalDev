@@ -192,14 +192,20 @@ workflows:
     jobs:
       - build-and-test
       - sanitize-build-and-test
-      - platform-build-windows
-      - platform-build-macOS:
-          requires:
-            - build-and-test
       - measure:
           requires:
           - build-and-test
           - sanitize-build-and-test
+      - profile:
+          requires:
+          - build-and-test
+          - sanitize-build-and-test
+      - platform-build-windows:
+        requires:
+            - build-and-test
+      - platform-build-macOS:
+          requires:
+            - build-and-test
       - publish-test-image:
           requires:
           - build-and-test
