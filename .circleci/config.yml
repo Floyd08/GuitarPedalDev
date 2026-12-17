@@ -134,14 +134,14 @@ jobs:
       - run:
           name: Build the effects profiler
           command: |
-            cmake -S . -B build 
-            cmake --build build --target profile_effect
+            cmake -S . -B build -DBUILD_HOST_APP=OFF
+            cmake --build build --target profile_effect -j2
       - run:
-          name: profile the effect
+          name: profile the effects
           command: |
             mkdir -p profile
             for effect in $(./build/profile_effect --list); do
-              ./build/profile_effect $effect | tee -a profile/effect_costs.txt
+              ./build/profile_effect "$effect" | tee -a profile/effect_costs.txt
             done
       - store_artifacts:
           path: profile
@@ -201,7 +201,7 @@ workflows:
           - build-and-test
           - sanitize-build-and-test
       - platform-build-windows:
-        requires:
+          requires:
             - build-and-test
       - platform-build-macOS:
           requires:
