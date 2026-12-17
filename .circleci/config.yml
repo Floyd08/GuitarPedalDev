@@ -144,8 +144,8 @@ jobs:
               ./build/profile_effect $effect | tee -a profile/effect_costs.txt
             done
       - store_artifacts:
-        path: profile
-        destination: profile
+          path: profile
+          destination: profile
   
   publish-test-image:
     docker:
