@@ -104,17 +104,11 @@ jobs:
       - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
     steps:
       - checkout
-      # - run:
-      #     name: Install CMake
-      #     command: sudo apt-get update && sudo apt-get install -y cmake
       - run:
           name: Build the renderer
           command: |
             cmake -S . -B build -DBUILD_HOST_APP=OFF
             cmake --build build --target render -j2
-      # - run:
-      #     name: Install Python dependencies
-      #     command: pip install -r requirements.txt
       - run:
           name: Render test signals through the effect
           command: |
@@ -131,6 +125,27 @@ jobs:
       - store_artifacts:
           path: renders
           destination: renders
+
+  profile:
+    docker:
+      - image: ghcr.io/floyd08/guitar_pedal_dev-toolchain:be4dd2e
+    steps:
+      - checkout
+      - run:
+          name: Build the effects profiler
+          command: |
+            cmake -S . -B build 
+            cmake --build build --target profile_effect
+      - run:
+          name: profile the effect
+          command: |
+            mkdir -p profile
+            for effect in $(./build/profile_effect --list); do
+              ./build/profile_effect $effect | tee -a profile/effect_costs.txt
+            done
+      - store_artifacts:
+        path: profile
+        destination: profile
   
   publish-test-image:
     docker:
