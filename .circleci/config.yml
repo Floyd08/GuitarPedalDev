@@ -184,7 +184,7 @@ jobs:
           name: Size report
           command: |
             # 131072 bytes = 128 KB, the internal flash of the Daisy Seed's STM32H750
-            bash firmware/m7/size_report.sh /tmp/base/build-arm/firmware/m7 build-arm/firmware/m7 50000 \
+            bash firmware/m7/size_report.sh /tmp/base/build-arm/firmware/m7 build-arm/firmware/m7 131072 \
               | tee build-arm/size_report.txt
       - run:
           name: M7 tests
