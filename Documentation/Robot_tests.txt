@@ -1,1 +1,0 @@
-mkdir -p build-arm/robot && (cd build-arm/robot && renode-test /work/firmware/m7/<TEST_NAME.robot>)

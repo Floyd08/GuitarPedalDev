@@ -159,12 +159,44 @@ jobs:
           name: Build
           command: cmake --build build-arm --target m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain -j2
       - run:
+          name: Build the base commit, for the size comparison
+          command: |
+            # On main, compare with the previous commit. On a branch, compare with where it left main.
+            if [ "$CIRCLE_BRANCH" = "main" ]; then
+              BASE=$(git rev-parse HEAD~1)
+            else
+              git fetch origin main
+              BASE=$(git merge-base HEAD origin/main)
+            fi
+            echo "Comparing with $BASE"
+            git worktree add /tmp/base "$BASE"
+
+            # The base may predate some targets, or the firmware entirely: carry on, and the
+            # size report shows anything missing from the base as new
+            cmake -S /tmp/base -B /tmp/base/build-arm \
+              -DCMAKE_TOOLCHAIN_FILE=/tmp/base/cmake/arm-none-eabi.cmake -DBUILD_HOST_APP=OFF \
+              || echo "The base commit could not be configured for the M7"
+            for target in m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain; do
+              cmake --build /tmp/base/build-arm --target "$target" -j2 \
+                || echo "$target did not build at the base commit"
+            done
+      - run:
+          name: Size report
+          command: |
+            # 131072 bytes = 128 KB, the internal flash of the Daisy Seed's STM32H750
+            bash firmware/m7/size_report.sh /tmp/base/build-arm/firmware/m7 build-arm/firmware/m7 131072 \
+              | tee build-arm/size_report.txt
+      - run:
           name: M7 tests
           command: |
             FIRMWARE_DIR="$PWD/firmware/m7"
             mkdir -p build-arm/robot
             cd build-arm/robot
             renode-test "$FIRMWARE_DIR"/*.robot
+      - store_artifacts:
+          path: build-arm/size_report.txt
+          destination: size_report.txt
+          when: always
       - store_artifacts:
           path: build-arm/robot
           destination: robot
