@@ -193,3 +193,8 @@ foreach(script IN LISTS PY_SCRIPTS)
 endforeach()
 add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
 
+# Firmware for the microcontroller, only when cross-compiling for it
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+	add_subdirectory(firmware/m7)
+endif()
+
