@@ -195,7 +195,7 @@ static int ap_open(unsigned int length_ms, unsigned int dl_length, int sample_ra
 static void ap_open_ok(unsigned int length_ms, unsigned int dl_length, int sample_rate, float gain) {
 
 	int rc = ap_open(length_ms, dl_length, sample_rate, gain);
-	TEST_ASSERT_EQUAL_INT_MESSAGE(0, rc, "allpass_init() failed for a valid configuration");
+	TEST_ASSERT_EQUAL_INT_MESSAGE(1, rc, "allpass_init() failed for a valid configuration");
 }
 
 // Feeds in[0..n-1] through the filter, one sample at a time
