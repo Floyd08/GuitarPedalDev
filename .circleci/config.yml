@@ -149,7 +149,7 @@ jobs:
   
   embedded-build-and-test:
     docker:
-      - image: ghcr.io/floyd08/guitar_pedal_dev-embedded:7a5f376
+      - image: ghcr.io/floyd08/guitar_pedal_dev-embedded:9f5ddc5
     steps:
       - checkout
       - run:
