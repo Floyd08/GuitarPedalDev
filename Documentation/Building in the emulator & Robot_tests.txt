@@ -1,0 +1,3 @@
+cmake -S . -B build-arm -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake -DBUILD_HOST_APP=OFF
+cmake --build build-arm --target m7_test_fx_chain
+mkdir -p build-arm/robot && (cd build-arm/robot && renode-test /work/firmware/m7/<TEST_NAME.robot>)

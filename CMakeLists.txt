@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 project(GuitarPedalDev LANGUAGES C CXX)
 
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 
 # --- options
 option(ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehavourSanitizer" OFF)
@@ -127,6 +130,11 @@ target_sources(render PRIVATE src/analysis/render_effect_test.c)
 target_link_libraries(render PRIVATE dr_wav fx_core)
 target_compile_options(render PRIVATE -Wall -Wextra)
 
+add_executable(profile_effect)
+target_sources(profile_effect PRIVATE src/analysis/effect_profiler.c)
+target_link_libraries(profile_effect PRIVATE platform fx_core)
+target_compile_options(profile_effect PRIVATE -Wall -Wextra)
+
 # --- Testing
 add_executable(test_dsp_tools)
 target_sources(test_dsp_tools PRIVATE src/tests/test_dsp_tools.c)
@@ -184,4 +192,9 @@ foreach(script IN LISTS PY_SCRIPTS)
 	list(APPEND PY_COPIES "${dst}")
 endforeach()
 add_custom_target(copy_python_scripts ALL DEPENDS ${PY_COPIES})
+
+# Firmware for the microcontroller, only when cross-compiling for it
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+	add_subdirectory(firmware/m7)
+endif()
 

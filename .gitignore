@@ -27,6 +27,7 @@ pedal_processor.exe
 *.exe
 *.dll
 build/
+build-arm/
 build-asan/
 build-docker/
 build-linux/

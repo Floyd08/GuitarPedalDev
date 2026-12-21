@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <inttypes.h>
 #include <stdatomic.h>
 #include "metrics.h"
 
@@ -161,11 +162,11 @@ int package_telemetry(char* tele_string, uint32_t d_clbks, uint32_t d_agg_time, 
 	}
 
 	int len = snprintf(tele_string, buf_size, 
-		"pedal.callbacks:%u|c\n"
-		"pedal.callback.avg_us:%u|g\n"
-		"pedal.callback.longest_clbk:%u|g\n"
-		"pedal.underflows:%u|c\n"
-		"pedal.overflows:%u|c\n", 
+		"pedal.callbacks:%" PRIu32 "|c\n"
+		"pedal.callback.avg_us:%" PRIu32 "|g\n"
+		"pedal.callback.longest_clbk:%" PRIu32 "|g\n"
+		"pedal.underflows:%" PRIu32 "|c\n"
+		"pedal.overflows:%" PRIu32 "|c\n", 
 		d_clbks, avg_us, longest_clbk, d_underflows, d_overflows);
 	if (len < 0 || (size_t)len >= buf_size) {
 		return -1;
@@ -177,11 +178,11 @@ int package_telemetry(char* tele_string, uint32_t d_clbks, uint32_t d_agg_time, 
 		cumulative += d_buckets[i];
 		int n;
 		if (i < NUM_CLBK_BOUNDS) {
-			n = snprintf(tele_string + len, buf_size - (size_t)len, "pedal_callback_us_bucket:%u|c|#le:%u\n",
+			n = snprintf(tele_string + len, buf_size - (size_t)len, "pedal_callback_us_bucket:%" PRIu32 "|c|#le:%" PRIu32 "\n",
 						cumulative, clbk_bucket_bounds_us[i]);
 		}
 		else {
-			n = snprintf(tele_string + len, buf_size - (size_t)len, "pedal_callback_us_bucket:%u|c|#le:+Inf\n", cumulative);
+			n = snprintf(tele_string + len, buf_size - (size_t)len, "pedal_callback_us_bucket:%" PRIu32 "|c|#le:+Inf\n", cumulative);
 		}
 		if (n < 0 || (size_t)n >= buf_size - (size_t)len) {
 			return -1;
