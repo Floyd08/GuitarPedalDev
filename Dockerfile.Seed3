@@ -13,6 +13,7 @@ ENV LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc-arm-none-eabi \
         libnewlib-arm-none-eabi \
+        libstdc++-arm-none-eabi-newlib \
         cmake \
         make \
         git \
