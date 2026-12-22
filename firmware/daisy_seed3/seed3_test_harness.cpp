@@ -51,14 +51,14 @@ int main(void) {
 
 	chip.PrintLine("DONE %d", failures);
 
-	System::Delay(100);										// pause before resetting, so the COM port doesn't close before the output is collected
-	System::ResetToBootloader(System::BootloaderMode::STM);	// reset into bootloader mode, so dfu-util can flash again
+	System::Delay(100);															// pause before resetting, so the COM port doesn't close before the output is collected
+	System::ResetToBootloader(System::BootloaderMode::DAISY_INFINITE_TIMEOUT);	// Wait for new firmware
 
 	// just in case the reset to bootloader fails
 	chip.PrintLine("RESET FAILED");
 	while(1) {
 
 		now = System::GetNow();          	// milliseconds since power-up
-		chip.SetLed((now & 255) > 127);		// blink rapidly, so we can see on the chip tyhe bootloader failed
+		chip.SetLed((now & 255) > 127);		// blink rapidly, so we can see on the chip the bootloader failed
 	}	
 }

@@ -5,3 +5,10 @@ mkdir -p build-arm/robot && (cd build-arm/robot && renode-test /work/firmware/m7
 working within the emulator image:
 
 docker run --rm -it -v "${PWD}:/work" ghcr.io/floyd08/guitar_pedal_dev-embedded:9f5ddc5 bash
+
+Building the Test harness:
+docker run --rm -it -v "${PWD}:/work" -v "C:\Users\cwlau\vs-code-workspace\DaisyExamples\libDaisy:/libDaisy" ghcr.io/floyd08/guitar_pedal_dev-embedded:9f5ddc5 bash
+cd firmware/daisy_seed3
+make clean
+make
+

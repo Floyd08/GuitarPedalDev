@@ -1,9 +1,8 @@
 *** Settings ***
 Documentation     Runs the DSP tools tests on a real Daisy Seed 3, and checks Unity's results.
 ...
-...               Before running: put the Seed into DFU mode (hold BOOT, press RESET, release BOOT).
 ...               Run from the repo root, with the Seed's COM port:
-...                   robot --outputdir build-hil --variable PORT:COM9 hil/test_dsp_tools_seed.robot
+...                   robot --outputdir build-hil --variable PORT:COM9 firmware/daisy_seed3/hil_tests/test_dsp_tools_seed.robot
 Library           OperatingSystem
 Library           Process
 Library           String
@@ -38,7 +37,7 @@ Flash Firmware
     ...                successful write, when the board restarts, so check its text, not its exit code.
     [Arguments]    ${bin}
     File Should Exist    ${bin}
-    ${flash}=    Run Process    dfu-util    -a    0    -s    0x08000000:leave    -D    ${bin}    stderr=STDOUT
+    ${flash}=    Run Process    dfu-util    -a    0    -s    0x90040000:leave    -D    ${bin}    stderr=STDOUT
     Log    ${flash.stdout}
     Should Contain    ${flash.stdout}    File downloaded successfully
 

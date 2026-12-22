@@ -2,6 +2,9 @@
 # Run from this folder, inside the embedded container, with this repo at /work
 # and libDaisy at /libDaisy (see the docker run command in the README).
 
+# BOOT_SRAM: stored in QSPI, then copied into SRAM by the Daisy bootloader. Application runs from SRAM
+APP_TYPE = BOOT_SRAM
+
 TARGET = seed3_test_harness
 
 # Where things are, relative to this folder
@@ -30,6 +33,8 @@ C_INCLUDES = \
 # UNITY_INCLUDE_CONFIG_H: Unity reads unity_config.h, so its output goes to unity_output.cpp
 # EXTERNAL_TEST_MAIN:     the test file's main becomes test_dsp_tools_main
 C_DEFS = -DUNITY_INCLUDE_CONFIG_H -DEXTERNAL_TEST_MAIN
+# TEST_BUFFER: put the tests' big static arrays in SDRAM, not DTCM
+C_DEFS += -DTEST_BUFFER='__attribute__((section(".sdram_bss")))'
 
 # Floats in printf/snprintf (the tests format messages with %.1f)
 LDFLAGS += -u _printf_float
