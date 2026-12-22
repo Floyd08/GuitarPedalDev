@@ -1,0 +1,64 @@
+/**
+ * A test harness. It listens on a serial port for a signal from a Robot script 
+ * running on my desktop and then runs its tests and returns the output on that 
+ * same serial port
+ */
+
+#include <cstring>
+#include "daisy_seed.h"
+
+using namespace daisy;
+
+extern "C" int test_dsp_tools_main(void);   // defined in test_dsp_tools.c
+
+DaisySeed chip;
+
+volatile bool run_tests = false;		// set by the callback
+volatile uint32_t rx_count = 0;
+
+void usb_callback(uint8_t *buff, uint32_t *length) {
+
+	rx_count++;
+	if(buff && length && *length >= 3 && strncmp( (const char*)buff, "run", 3 ) == 0) {
+		run_tests = true;
+	}
+}
+
+int main(void) {
+
+	chip.Init();
+	chip.StartLog(true);
+	chip.usb_handle.SetReceiveCallback(usb_callback, UsbHandle::UsbPeriph::FS_INTERNAL);
+
+	chip.PrintLine("READY");								// signal the robot script we're ready to start the tests
+
+	uint32_t now, last_print = 0;
+	while(run_tests == false) {
+
+		now = System::GetNow();          // milliseconds since power-up
+
+		chip.SetLed((now & 1023) > 511);		// blink while it waits for a signal from the Robot script
+		
+		if(now - last_print >= 1000) {            // once a second
+			chip.PrintLine("waiting, rx_count = %lu", (unsigned long)rx_count);
+			last_print = now;
+		}
+	}
+	chip.SetLed(true);										// set a solid LED to indicate testing has begun			
+
+	int failures = 0;
+	failures += test_dsp_tools_main();
+
+	chip.PrintLine("DONE %d", failures);
+
+	System::Delay(100);										// pause before resetting, so the COM port doesn't close before the output is collected
+	System::ResetToBootloader(System::BootloaderMode::STM);	// reset into bootloader mode, so dfu-util can flash again
+
+	// just in case the reset to bootloader fails
+	chip.PrintLine("RESET FAILED");
+	while(1) {
+
+		now = System::GetNow();          	// milliseconds since power-up
+		chip.SetLed((now & 255) > 127);		// blink rapidly, so we can see on the chip tyhe bootloader failed
+	}	
+}

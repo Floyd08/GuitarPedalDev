@@ -47,7 +47,12 @@ void test_verb_comb_delay_equals_buffer_length(void);
 void test_verb_comb_update_gain_applies_new_gain(void);
 void test_verb_comb_update_gain_preserves_state(void);
 
-int main(void) {
+#ifdef EXTERNAL_TEST_MAIN
+int test_dsp_tools_main(void)       // on the Seed3: called by main in the test harness
+#else
+int main(void)                      // on desktop: we run the good old main
+#endif 
+{
 
 	UNITY_BEGIN();
 

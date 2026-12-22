@@ -46,4 +46,6 @@ deploy/GuitarPedalDev_pub_priv/*
 grafana.txt
 GuitarPedalDev_Kubernetes_Reference.pdf
 deploy/test-job_obsolete.yaml
+*.html
+output.xml
  

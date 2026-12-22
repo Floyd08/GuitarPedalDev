@@ -1,0 +1,39 @@
+# Makefile: the Seed 3 test harness, built with libDaisy's build system.
+# Run from this folder, inside the embedded container, with this repo at /work
+# and libDaisy at /libDaisy (see the docker run command in the README).
+
+TARGET = seed3_test_harness
+
+# Where things are, relative to this folder
+REPO_DIR     = ../..
+UNITY_DIR    = $(REPO_DIR)/build-arm/_deps/unity-src/src
+LIBDAISY_DIR = /libDaisy
+
+# C++: the harness itself, and the function that catches Unity's output
+CPP_SOURCES = seed3_test_harness.cpp unity_output.cpp
+
+# C: the tests, Unity, and the code under test (dsp_lib)
+C_SOURCES = \
+	$(REPO_DIR)/src/tests/test_dsp_tools.c \
+	$(UNITY_DIR)/unity.c \
+	$(REPO_DIR)/src/util/dsp_tools.c \
+	$(REPO_DIR)/src/util/test_signals.c \
+	$(REPO_DIR)/extensions/BiquadFilter/Biquad.c \
+	$(REPO_DIR)/extensions/BiquadFilter/one_pole.c
+
+C_INCLUDES = \
+	-I. \
+	-I$(UNITY_DIR) \
+	-I$(REPO_DIR)/src/util \
+	-I$(REPO_DIR)/extensions/BiquadFilter
+
+# UNITY_INCLUDE_CONFIG_H: Unity reads unity_config.h, so its output goes to unity_output.cpp
+# EXTERNAL_TEST_MAIN:     the test file's main becomes test_dsp_tools_main
+C_DEFS = -DUNITY_INCLUDE_CONFIG_H -DEXTERNAL_TEST_MAIN
+
+# Floats in printf/snprintf (the tests format messages with %.1f)
+LDFLAGS += -u _printf_float
+
+# libDaisy's shared Makefile does the rest: flags, startup code, linker script
+SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
+include $(SYSTEM_FILES_DIR)/Makefile
