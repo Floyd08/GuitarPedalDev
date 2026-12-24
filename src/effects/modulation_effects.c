@@ -40,7 +40,7 @@ void chorus_modulation_init(chorus_modulation_engine* m_engine, int sample_rate)
 
 	float samples_per_ms = sample_rate / 1000.0f;
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_CH_RATE, sample_rate);
-	r_buffer_init(&m_engine->chorus_line, CH_BUFF_SIZE);
+	r_buffer_init(&m_engine->chorus_line, PLAT_MEM_FAST, CH_BUFF_SIZE);
 	m_engine->base_delay_ms = CH_BASE_DLY;
 	m_engine->base_delay_samples = CH_BASE_DLY * samples_per_ms;
 	m_engine->sample_rate = sample_rate;
@@ -67,7 +67,7 @@ void flanger_modulation_init(flanger_modulation_engine* m_engine, int sample_rat
 	float samples_per_ms = sample_rate / 1000.0f;
 
 	low_freq_oscillator_init(&m_engine->lfo, DFLT_FLNG_RATE, sample_rate);
-	r_buffer_init(&m_engine->chorus_line, FLNG_BUFF_SIZE);
+	r_buffer_init(&m_engine->chorus_line, PLAT_MEM_FAST, FLNG_BUFF_SIZE);
 	m_engine->hpf = bq_new(HIGHPASS, DFLT_FLNG_HPF, BUTTERWORTH_Q, UNITY_GAIN, sample_rate);
 
 	m_engine->base_delay_ms = FLNG_BASE_DLY;
@@ -228,15 +228,15 @@ void process_phaser(effects_engine* engine, float* in_buf, float* out_buf, int b
 void chorus_free(effects_engine* engine) {
 
 	chorus_modulation_engine* m_engine = (chorus_modulation_engine*) engine;
-
-	r_buffer_free(&m_engine->chorus_line);
+	
+	r_buffer_free(&m_engine->chorus_line, m_engine->chorus_line.size * sizeof(float));
 }
 
 void flanger_free(effects_engine* engine) {
 
 	flanger_modulation_engine* m_engine = (flanger_modulation_engine*) engine;
 
-	r_buffer_free(&m_engine->chorus_line);
+	r_buffer_free(&m_engine->chorus_line, m_engine->chorus_line.size * sizeof(float));
 	bq_destroy(m_engine->hpf);
 }
 

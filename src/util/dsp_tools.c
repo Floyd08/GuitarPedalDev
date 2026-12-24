@@ -83,7 +83,7 @@ void set_smoother_attack(smoother* sm, float attack_ms, int sample_rate) {
 }
 
 // Ring Buffer
-int r_buffer_init(ring_buffer* r_buffer, unsigned int size) {
+int r_buffer_init(ring_buffer* r_buffer, plat_mem_kind m_kind, unsigned int size) {
 
 	if (size < 2) {
 		fprintf(stderr, "ring_buffer size must be 2 or greater\n");
@@ -96,7 +96,9 @@ int r_buffer_init(ring_buffer* r_buffer, unsigned int size) {
 		return 1;
 	}
 
-	r_buffer->r_buffer = calloc(size, sizeof(float));
+	//r_buffer->r_buffer = calloc(size, sizeof(float));
+	r_buffer->r_buffer = plat_alloc(m_kind, size * sizeof(float));
+
 	if(r_buffer->r_buffer == NULL) {
 		fprintf(stderr, "ring_buffer allocation failure\n");
 		r_buffer->r_buffer = NULL;		
@@ -111,9 +113,10 @@ int r_buffer_init(ring_buffer* r_buffer, unsigned int size) {
 	return 0;
 }
 
-void r_buffer_free(ring_buffer* buffer) {
+void r_buffer_free(ring_buffer* buffer, unsigned int size) {
 	
-	free(buffer->r_buffer);
+	// free(buffer->r_buffer);
+	plat_free(buffer->r_buffer, size * sizeof(float));
 }
 
 float r_buffer_read(ring_buffer* buffer) {
@@ -193,7 +196,7 @@ unsigned int wrap_index(unsigned int current_index, int index_mod, unsigned int 
 
 
 // allpass filters
-int allpass_init(allpass_filter* apf, unsigned int length_ms, unsigned int dl_length, int sample_rate, float gain) {
+int allpass_init(allpass_filter* apf, plat_mem_kind m_kind, unsigned int length_ms, unsigned int dl_length, int sample_rate, float gain) {
 
 	int rb_create = 1;
 	float s_rate = (float)sample_rate;
@@ -208,14 +211,14 @@ int allpass_init(allpass_filter* apf, unsigned int length_ms, unsigned int dl_le
 		return 1;
 	}
 	
-	rb_create =  r_buffer_init(&apf->ap_buffer, dl_length);
+	rb_create =  r_buffer_init(&apf->ap_buffer, m_kind, dl_length);
 	
 	return rb_create;
 }
 
 void allpass_free(allpass_filter* apf) {
 	
-	r_buffer_free(&apf->ap_buffer);
+	r_buffer_free(&apf->ap_buffer, apf->ap_buffer.size * sizeof(float));
 }
 
 float process_allpass(allpass_filter* apf, float sample) {
@@ -252,7 +255,7 @@ void ap_update_gain(allpass_filter* apf, float gain) {
 }
 
 // comb filters
-int verb_comb_init(verb_comb_filter* vcf, unsigned int length_ms, unsigned int dl_length, int sample_rate, float lpf_centre, float gain) {
+int verb_comb_init(verb_comb_filter* vcf, plat_mem_kind m_kind, unsigned int length_ms, unsigned int dl_length, int sample_rate, float lpf_centre, float gain) {
 
 	int rb_create = 1;
 	float s_rate = (float)sample_rate;
@@ -266,14 +269,14 @@ int verb_comb_init(verb_comb_filter* vcf, unsigned int length_ms, unsigned int d
 		return 1;
 	}
 
-	rb_create = r_buffer_init(&vcf->vc_buffer, dl_length);
+	rb_create = r_buffer_init(&vcf->vc_buffer, m_kind, dl_length);
 
 	return rb_create;
 }
 
 void verb_comb_free(verb_comb_filter* vcf) {
-
-	r_buffer_free(&vcf->vc_buffer);
+	
+	r_buffer_free(&vcf->vc_buffer, vcf->vc_buffer.size * sizeof(float));
 	op_destroy(vcf->lpf);
 }
 

@@ -106,11 +106,16 @@ else()
 	target_link_libraries(platform PUBLIC Threads::Threads)
 endif()
 
+add_library(plat_alloc STATIC)
+target_sources(plat_alloc PRIVATE src/util/plat_alloc_libc.c)
+target_include_directories(plat_alloc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/util)
+target_compile_options(plat_alloc PRIVATE -Wall -Wextra)
+
 add_library(dsp_lib STATIC)
 target_sources(dsp_lib PRIVATE extensions/BiquadFilter/Biquad.c extensions/BiquadFilter/one_pole.c src/util/dsp_tools.c src/util/test_signals.c)
 target_include_directories(dsp_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/extensions/BiquadFilter ${CMAKE_CURRENT_SOURCE_DIR}/src/util)
 target_compile_options(dsp_lib PRIVATE -Wall -Wextra)
-target_link_libraries(dsp_lib PRIVATE m)
+target_link_libraries(dsp_lib PUBLIC plat_alloc PRIVATE m)
 
 add_library(fx_core STATIC)
 target_sources(fx_core PRIVATE src/fx_chain.c src/effects_engine.c src/effect_registry.c src/amp_model.c src/effects/amplitude_effects.c src/effects/bitcrush_effects.c 

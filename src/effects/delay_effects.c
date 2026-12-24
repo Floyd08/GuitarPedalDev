@@ -20,7 +20,7 @@ void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size
 	base.freedom = delay_free;
 	dl_engine->base = base;
 
-	r_buffer_init(&dl_engine->r_buf, DFLT_BUFFER_SIZE);
+	r_buffer_init(&dl_engine->r_buf, PLAT_MEM_BIG, DFLT_BUFFER_SIZE);
 	dl_engine->low_pass = bq_new(LOWPASS, 3000, 0.7071, -3, sample_rate);
 	
 	set_delay_time(&dl_engine->base, DFLT_DELAY);
@@ -64,9 +64,10 @@ void delay_free(effects_engine* engine) {
 
 	delay_engine* dl_engine = (delay_engine*)engine;
 
-	r_buffer_free(&dl_engine->r_buf);
+	r_buffer_free(&dl_engine->r_buf, dl_engine->r_buf.size * sizeof(float));
 	bq_destroy(dl_engine->low_pass);
-	free(dl_engine->delay_scratch);
+	// free(dl_engine->delay_scratch);
+	plat_free(engine, sizeof(dl_engine));
 }
 
 int ms_to_samples(int time_ms, int sample_rate) {

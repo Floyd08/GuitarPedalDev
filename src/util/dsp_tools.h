@@ -3,6 +3,7 @@
 
 #include "one_pole.h"
 #include "Biquad.h"
+#include "plat_alloc.h"
 
 #define		TWO_PI					6.28318530718f
 #define		BUTTERWORTH_Q			0.7071
@@ -108,8 +109,8 @@ void smoother_init(smoother* sm, float init_value, float attack_ms, int sample_r
 void process_smoother(smoother* sm, float target_value);
 void set_smoother_attack(smoother* sm, float attack_ms, int sample_rate);
 
-int r_buffer_init(ring_buffer* r_buffer, unsigned int size);
-void r_buffer_free(ring_buffer* buffer);
+int r_buffer_init(ring_buffer* r_buffer, plat_mem_kind m_kind, unsigned int size);
+void r_buffer_free(ring_buffer* buffer, unsigned int size);
 
 float r_buffer_read(ring_buffer* buffer);
 void r_buffer_read_block(ring_buffer* buffer, int num_samples, float* out_buf);
@@ -126,13 +127,13 @@ float process_lfo(low_freq_oscillator* lfo);
 void set_lfo_rate(low_freq_oscillator* lfo, float rate_Hz, int sample_rate);
 
 
-int allpass_init(allpass_filter* apf, unsigned int length_ms, unsigned int dl_length, int sample_rate, float gain);
+int allpass_init(allpass_filter* apf, plat_mem_kind m_kind, unsigned int length_ms, unsigned int dl_length, int sample_rate, float gain);
 void allpass_free(allpass_filter* apf);
 float process_allpass(allpass_filter* apf, float sample);
 void ap_update_gain(allpass_filter* apf, float gain);
 
 
-int verb_comb_init(verb_comb_filter* vcf, unsigned int length_ms, unsigned int dl_length, int sample_rate, float lpf_centre, float gain);
+int verb_comb_init(verb_comb_filter* vcf, plat_mem_kind m_kind, unsigned int length_ms, unsigned int dl_length, int sample_rate, float lpf_centre, float gain);
 void verb_comb_free(verb_comb_filter* vcf);
 float process_verb_comb(verb_comb_filter* vcf, float sample);
 void verb_comb_update_gain(verb_comb_filter* vcf, float gain);

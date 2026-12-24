@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include "plat_alloc.h"
 
 #ifndef M_PI
 #define M_PI (3.141592654)
@@ -13,7 +14,8 @@ biquad* bq_new(int filter_type,
 				float dbGain,
 				int sample_rate){
 
-	biquad* tmp = (biquad*)malloc(sizeof(biquad));
+	//biquad* tmp = (biquad*)malloc(sizeof(biquad));
+	biquad* tmp = plat_alloc(PLAT_MEM_FAST, sizeof(biquad));
 	
 	if (tmp == NULL){
 		printf("Error while allocating memory for biquad");
@@ -49,7 +51,7 @@ biquad* bq_new(int filter_type,
 	tmp->b1 /= (tmp->a0);
 	tmp->b2 /= (tmp->a0);
 
-// Load rest of data
+// Load rest of data -------------- not strictly necessary needed with the changes to mem allocation
 /////////////////////////////////
 	tmp->prev_input_1 = 0.0;
 	tmp->prev_input_2 = 0.0;
@@ -64,7 +66,8 @@ void bq_update(biquad* filter, int filter_type, float frequency, float Q, float 
 	biquad* tmp = filter;
 	
 	if (tmp == NULL){
-		printf("Given filter was not initialized");
+		printf("Given filter was not initialized\n");
+		return;
 	}
 
 	// Calculate helper variables for
@@ -118,7 +121,8 @@ float bq_process(biquad* bq, float input){
 }
 
 void bq_destroy(biquad* bq){
-	free(bq);
+	// free(bq);
+	plat_free(bq, sizeof(biquad));
 }
 
 void bq_print_info(biquad* bq){

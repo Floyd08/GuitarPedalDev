@@ -1,6 +1,7 @@
 #ifndef DELAY_ENGINE_H
 #define DELAY_ENGINE_H
 
+#include "plat_alloc.h"
 #include "effects_engine.h"
 #include "dsp_tools.h"
 

@@ -1,6 +1,7 @@
 #ifndef	MODULATION_FX_H
 #define MODULATION_FX_H
 
+#include "plat_alloc.h"
 #include "effects_engine.h"
 #include "dsp_tools.h"
 

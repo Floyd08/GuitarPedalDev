@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "unity.h"
+#include "plat_alloc.h"
 #include "dsp_tools.h"
 
 #ifndef TEST_BUFFER
@@ -118,7 +119,7 @@ void test_ring_buffer() {
 	};
 
 	ring_buffer r_buf;
-	r_buffer_init(&r_buf, 16);
+	r_buffer_init(&r_buf, PLAT_MEM_BIG, 16);
 	int delay = 8;						//delay by 8 samples
 
 
@@ -140,7 +141,7 @@ void test_ring_buffer() {
 	r_buffer_read_block(&r_buf, 16, test_output);
 
 	TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-6f, correct_output, test_output, delay);
-	r_buffer_free(&r_buf);
+	r_buffer_free(&r_buf, r_buf.size * sizeof(float));
 }
 
 
@@ -196,7 +197,7 @@ static int ap_open(unsigned int length_ms, unsigned int dl_length, int sample_ra
 	ap_close();
 	memset(&ap, 0xA5, sizeof ap);
 
-	int rc = allpass_init(&ap, length_ms, dl_length, sample_rate, gain);
+	int rc = allpass_init(&ap, PLAT_MEM_BIG, length_ms, dl_length, sample_rate, gain);
 	ap_needs_free = (rc == 0);
 	return rc;
 }
@@ -572,7 +573,7 @@ static int vc_open(int slot, unsigned int length_ms, unsigned int dl_length, int
 	vc_close(slot);
 	memset(&vc[slot], 0xA5, sizeof vc[slot]);
 
-	int rc = verb_comb_init(&vc[slot], length_ms, dl_length, sample_rate, lpf_hz, gain);
+	int rc = verb_comb_init(&vc[slot], PLAT_MEM_BIG, length_ms, dl_length, sample_rate, lpf_hz, gain);
 	vc_needs_free[slot] = (rc == 0);
 	return rc;
 }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "one_pole.h"
+#include "plat_alloc.h"
 
 #ifndef M_PI
 #define M_PI (3.14159265358979323846)
@@ -14,7 +15,8 @@ onepole* op_new(int filter_type, float frequency, float dbGain, int sample_rate)
         return NULL;
     }
 
-    onepole* tmp = (onepole*)malloc(sizeof(onepole));
+    // onepole* tmp = (onepole*)malloc(sizeof(onepole));
+    onepole* tmp = plat_alloc(PLAT_MEM_FAST, sizeof(onepole));
     if (tmp == NULL){
         printf("Error while allocating memory for onepole");
         return tmp;
@@ -72,7 +74,8 @@ float op_process(onepole* op, float input) {
 }
 
 void op_destroy(onepole* op){
-    free(op);
+    // free(op);
+    plat_free(op, sizeof(onepole));
 }
 
 void op_print_info(onepole* op){
