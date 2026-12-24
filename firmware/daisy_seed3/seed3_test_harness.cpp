@@ -6,6 +6,7 @@
 
 #include <cstring>
 #include "daisy_seed.h"
+#include "plat_alloc.h"
 
 using namespace daisy;
 
@@ -28,6 +29,10 @@ int main(void) {
 
 	chip.Init();
 	chip.StartLog(true);
+	if (plat_alloc_init() != 0) {
+		chip.PrintLine("plat_alloc_init failed");	// BIG allocations will all return NULL
+	}
+
 	chip.usb_handle.SetReceiveCallback(usb_callback, UsbHandle::UsbPeriph::FS_INTERNAL);
 
 	chip.PrintLine("READY");								// signal the robot script we're ready to start the tests

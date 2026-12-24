@@ -20,7 +20,7 @@ C_SOURCES = \
 	$(REPO_DIR)/src/tests/test_dsp_tools.c \
 	$(UNITY_DIR)/unity.c \
 	$(REPO_DIR)/src/util/plat_alloc_seed.c \
-	$(REPO_DIR)/src/util/seed_alloc.c \
+	seed_alloc.c \
 	$(REPO_DIR)/src/util/dsp_tools.c \
 	$(REPO_DIR)/src/util/test_signals.c \
 	$(REPO_DIR)/extensions/BiquadFilter/Biquad.c \

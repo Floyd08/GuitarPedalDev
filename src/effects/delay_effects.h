@@ -32,6 +32,7 @@ typedef struct {
 	float feedback_gain;				// the gain factor applied to each delayed sample
 	float wet_mix;						// Used to apply wet/dry mix
 	float *delay_scratch;				// scratch space for delay processing
+	int buffer_size;
 	int sample_rate;
 
 } delay_engine;

@@ -110,7 +110,7 @@ void process_smoother(smoother* sm, float target_value);
 void set_smoother_attack(smoother* sm, float attack_ms, int sample_rate);
 
 int r_buffer_init(ring_buffer* r_buffer, plat_mem_kind m_kind, unsigned int size);
-void r_buffer_free(ring_buffer* buffer, unsigned int size);
+void r_buffer_free(ring_buffer* buffer);
 
 float r_buffer_read(ring_buffer* buffer);
 void r_buffer_read_block(ring_buffer* buffer, int num_samples, float* out_buf);

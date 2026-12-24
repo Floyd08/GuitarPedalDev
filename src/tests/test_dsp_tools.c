@@ -141,7 +141,7 @@ void test_ring_buffer() {
 	r_buffer_read_block(&r_buf, 16, test_output);
 
 	TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-6f, correct_output, test_output, delay);
-	r_buffer_free(&r_buf, r_buf.size * sizeof(float));
+	r_buffer_free(&r_buf);
 }
 
 

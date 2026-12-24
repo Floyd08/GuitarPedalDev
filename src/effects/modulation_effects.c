@@ -229,14 +229,14 @@ void chorus_free(effects_engine* engine) {
 
 	chorus_modulation_engine* m_engine = (chorus_modulation_engine*) engine;
 	
-	r_buffer_free(&m_engine->chorus_line, m_engine->chorus_line.size * sizeof(float));
+	r_buffer_free(&m_engine->chorus_line);
 }
 
 void flanger_free(effects_engine* engine) {
 
 	flanger_modulation_engine* m_engine = (flanger_modulation_engine*) engine;
 
-	r_buffer_free(&m_engine->chorus_line, m_engine->chorus_line.size * sizeof(float));
+	r_buffer_free(&m_engine->chorus_line);
 	bq_destroy(m_engine->hpf);
 }
 

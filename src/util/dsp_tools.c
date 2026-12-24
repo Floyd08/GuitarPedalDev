@@ -113,10 +113,10 @@ int r_buffer_init(ring_buffer* r_buffer, plat_mem_kind m_kind, unsigned int size
 	return 0;
 }
 
-void r_buffer_free(ring_buffer* buffer, unsigned int size) {
+void r_buffer_free(ring_buffer* buffer) {
 	
-	// free(buffer->r_buffer);
-	plat_free(buffer->r_buffer, size * sizeof(float));
+	plat_free(buffer->r_buffer, buffer->size * sizeof(float));	// the same byte count r_buffer_init asked for
+	buffer->r_buffer = NULL;									// a second free is now harmless
 }
 
 float r_buffer_read(ring_buffer* buffer) {
@@ -218,7 +218,7 @@ int allpass_init(allpass_filter* apf, plat_mem_kind m_kind, unsigned int length_
 
 void allpass_free(allpass_filter* apf) {
 	
-	r_buffer_free(&apf->ap_buffer, apf->ap_buffer.size * sizeof(float));
+	r_buffer_free(&apf->ap_buffer);
 }
 
 float process_allpass(allpass_filter* apf, float sample) {
@@ -276,7 +276,7 @@ int verb_comb_init(verb_comb_filter* vcf, plat_mem_kind m_kind, unsigned int len
 
 void verb_comb_free(verb_comb_filter* vcf) {
 	
-	r_buffer_free(&vcf->vc_buffer, vcf->vc_buffer.size * sizeof(float));
+	r_buffer_free(&vcf->vc_buffer);
 	op_destroy(vcf->lpf);
 }
 
