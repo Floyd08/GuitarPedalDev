@@ -5,10 +5,10 @@ Documentation     Runs the unit test suites on a real Daisy Seed 3 and checks ea
 ...               USB serial, so the test cases below read that output in order: run the whole file,
 ...               not one test case on its own.
 ...
-...               Before running: the Seed must be in the Daisy bootloader. After a normal run it
-...               waits there; otherwise press RESET and start this within 2 seconds.
-...               Run from the repo root, with the Seed's COM port:
-...                   robot --outputdir build-hil --variable PORT:COM9 firmware/daisy_seed3/hil_tests/test_seed_suites.robot
+...               Robot puts the Seed into the Daisy bootloader itself (the harness's reboot command),
+...               so no buttons are needed, unless the firmware has hung: then press RESET once.
+...               Run the whole folder from the repo root, so the build suite goes first:
+...                   robot -X --outputdir build-hil --variable PORT:COM9 firmware/daisy_seed3/hil_tests
 Library           OperatingSystem
 Library           Process
 Library           String
@@ -38,7 +38,10 @@ Harness Reports No Failures In Total
 Flash And Start The Tests
     [Documentation]    Flashes the harness (unless FLASH is False), waits until it's listening,
     ...                and tells it to start.
-    IF    ${FLASH}    Flash Firmware    ${BIN}
+    IF    ${FLASH}    
+        Put Seed In Bootloader
+        Flash Firmware    ${BIN}
+    END
     Open Seed Port
     # The harness prints "waiting" once a second until it receives "run"
     Wait For Line     ^(READY|waiting)    timeout=15s
@@ -84,3 +87,18 @@ Wait For Line
             RETURN    ${line}
         END
     END
+
+Put Seed In Bootloader
+    [Documentation]    If the harness is running, asks it to reboot into the Daisy bootloader. If its
+    ...                port isn't there, the board is most likely in the bootloader already.
+    ${running}=    Run Keyword And Return Status    Add Port    ${PORT}    baudrate=115200    timeout=1
+    IF    ${running}
+        Write Data    reboot\n
+        Sleep         0.2s
+        Delete All Ports
+    END
+    Wait Until Keyword Succeeds    15s    1s    DFU Device Is Present
+
+DFU Device Is Present
+    ${list}=    Run Process    dfu-util    -l    stderr=STDOUT
+    Should Contain    ${list.stdout}    Found DFU

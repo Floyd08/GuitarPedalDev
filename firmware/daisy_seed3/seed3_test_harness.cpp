@@ -28,9 +28,12 @@ extern "C" {
 	void tearDown(void) { if (suite_tearDown) suite_tearDown(); }
 }
 
+static void reboot_to_bootloader(void);		// resets to the bootloader, and waits for new flash
+
 DaisySeed chip;
 
-volatile bool run_tests = false;		// set by the callback
+volatile bool run_tests = false;			// set by the callback
+volatile bool reboot_requested = false;		// set by the callback, acted on in main
 volatile uint32_t rx_count = 0;
 
 void usb_callback(uint8_t *buff, uint32_t *length) {
@@ -38,6 +41,9 @@ void usb_callback(uint8_t *buff, uint32_t *length) {
 	rx_count++;
 	if(buff && length && *length >= 3 && strncmp( (const char*)buff, "run", 3 ) == 0) {
 		run_tests = true;
+	}
+	if(buff && length && *length >= 6 && strncmp((const char*)buff, "reboot", 6) == 0) {
+		reboot_requested = true;
 	}
 }
 
@@ -55,6 +61,10 @@ int main(void) {
 
 	uint32_t now, last_print = 0;
 	while(run_tests == false) {
+
+		if (reboot_requested) {
+			reboot_to_bootloader();
+		}
 
 		now = System::GetNow();          // milliseconds since power-up
 
@@ -90,5 +100,15 @@ int main(void) {
 
 		now = System::GetNow();          	// milliseconds since power-up
 		chip.SetLed((now & 255) > 127);		// blink rapidly, so we can see on the chip the bootloader failed
+
+		if (reboot_requested) {
+			reboot_to_bootloader();
+		}
 	}	
+}
+
+static void reboot_to_bootloader(void) {
+	chip.PrintLine("REBOOTING");
+	System::Delay(100);															// let the line go out over USB
+	System::ResetToBootloader(System::BootloaderMode::DAISY_INFINITE_TIMEOUT);
 }
