@@ -14,6 +14,7 @@ Library           Process
 Library           Collections
 Library           String
 Library           SerialLibrary    encoding=ascii
+Resource          effect_limits.resource    # each effect's limit, as a % of the buffer budget
 Suite Setup       Flash And Start The Tests
 Suite Teardown    Delete All Ports
 
@@ -31,6 +32,9 @@ FX Chain Unit Tests Pass On The Seed
     Unity Suite Should Pass    timeout=120s
 
 Effects Profile On The Seed
+    [Documentation]    Collects the profiler's line for every effect, saves them as a table, and
+    ...                fails if any effect couldn't be profiled or costs more than its limit in
+    ...                effect_limits.resource.
     @{lines}=         Create List
     WHILE    True    limit=300s
         ${line}=      Wait For Line    ^(effect:|PROFILE DONE)    timeout=300s
@@ -41,6 +45,7 @@ Effects Profile On The Seed
     Create File       ${OUTPUT DIR}/effect_costs_seed.txt    ${table}
     Set Test Message  ${table}
     Should Be Equal   ${line}    PROFILE DONE 0    msg=effects that couldn't be profiled: ${line}
+    Effects Should Be Within Their Limits    @{lines}
 
 Harness Reports No Failures In Total
     # DONE carries the failure count across every suite: a check that nothing was missed
@@ -101,6 +106,30 @@ Wait For Line
             RETURN    ${line}
         END
     END
+
+Effects Should Be Within Their Limits
+    [Documentation]    Checks every profiler line against its effect's limit. Every effect is
+    ...                checked before failing, so one run lists all the slow ones, not just the first.
+    [Arguments]    @{lines}
+    @{problems}=      Create List
+    FOR    ${line}    IN    @{lines}
+        ${parts}=     Get Regexp Matches    ${line}    ^effect: (\\S+)\\s.*---\\s+([\\d.]+)\\s*% of budget    1    2
+        IF    not $parts
+            Append To List    ${problems}    couldn't read the line "${line}"
+            CONTINUE
+        END
+        ${name}    ${percent}=    Set Variable    ${parts[0][0]}    ${parts[0][1]}
+        IF    $name not in $EFFECT_LIMITS
+            Append To List    ${problems}    ${name} has no limit in effect_limits.resource
+            CONTINUE
+        END
+        ${limit}=     Get From Dictionary    ${EFFECT_LIMITS}    ${name}
+        IF    float($percent) > float($limit)
+            Append To List    ${problems}    ${name} costs ${percent}% of the budget, over its limit of ${limit}%
+        END
+    END
+    ${report}=        Catenate    SEPARATOR=\n    @{problems}
+    Should Be Empty   ${problems}    msg=${report}
 
 Put Seed In Bootloader
     [Documentation]    If the harness is running, asks it to reboot into the Daisy bootloader. If its

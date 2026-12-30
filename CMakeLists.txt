@@ -114,7 +114,7 @@ target_compile_options(plat_alloc PRIVATE -Wall -Wextra)
 add_library(dsp_lib STATIC)
 target_sources(dsp_lib PRIVATE extensions/BiquadFilter/Biquad.c extensions/BiquadFilter/one_pole.c src/util/dsp_tools.c src/util/test_signals.c)
 target_include_directories(dsp_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/extensions/BiquadFilter ${CMAKE_CURRENT_SOURCE_DIR}/src/util)
-target_compile_options(dsp_lib PRIVATE -Wall -Wextra)
+target_compile_options(dsp_lib PRIVATE -Wall -Wextra -Wdouble-promotion)
 target_link_libraries(dsp_lib PUBLIC plat_alloc PRIVATE m)
 
 add_library(fx_core STATIC)
