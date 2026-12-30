@@ -11,6 +11,7 @@ Documentation     Runs the unit test suites on a real Daisy Seed 3 and checks ea
 ...                   robot -X --outputdir build-hil --variable PORT:COM9 firmware/daisy_seed3/hil_tests
 Library           OperatingSystem
 Library           Process
+Library           Collections
 Library           String
 Library           SerialLibrary    encoding=ascii
 Suite Setup       Flash And Start The Tests
@@ -28,6 +29,18 @@ DSP Tools Unit Tests Pass On The Seed
 FX Chain Unit Tests Pass On The Seed
     # every effect processes a second of audio, several times over: allow much longer
     Unity Suite Should Pass    timeout=120s
+
+Effects Profile On The Seed
+    @{lines}=         Create List
+    WHILE    True    limit=300s
+        ${line}=      Wait For Line    ^(effect:|PROFILE DONE)    timeout=300s
+        IF    $line.startswith('PROFILE DONE')    BREAK
+        Append To List    ${lines}    ${line}
+    END
+    ${table}=         Catenate    SEPARATOR=\n    @{lines}
+    Create File       ${OUTPUT DIR}/effect_costs_seed.txt    ${table}
+    Set Test Message  ${table}
+    Should Be Equal   ${line}    PROFILE DONE 0    msg=effects that couldn't be profiled: ${line}
 
 Harness Reports No Failures In Total
     # DONE carries the failure count across every suite: a check that nothing was missed
@@ -58,6 +71,7 @@ Unity Suite Should Pass
     Log               Unity: ${counts[0][0]} tests, ${counts[0][1]} failures, ${counts[0][2]} ignored
     Should Be Equal As Integers    ${counts[0][1]}    0    msg=${counts[0][1]} of ${counts[0][0]} tests failed: see the log for which
     Should Be Equal   ${result}    OK
+
 
 Flash Firmware
     [Documentation]    Writes the image with dfu-util. dfu-util often reports an error after a

@@ -3,11 +3,15 @@
 #include <string.h>
 #include <math.h>
 #include "platform.h"
+#include "plat_alloc.h"
 #include "effect_registry.h"
+
+#ifndef NUM_BUFFERS
+#define NUM_BUFFERS			1000			// per timed batch; the Seed's Makefile sets fewer, to fit in fast RAM
+#endif
 
 #define	SAMPLE_RATE			48000
 #define BUFFER_SIZE			128
-#define NUM_BUFFERS			1000
 #define NUM_TEST_RUNS		51
 #define MEDIAN_INDEX		(NUM_TEST_RUNS / 2)
 #define BUDGET_US			2667
@@ -23,7 +27,7 @@ typedef struct {
 } sine_gen;
 
 static effects_engine* create_engine(const fx_reg* entry);
-static void destroy_engine(effects_engine* engine);
+static void destroy_engine(effects_engine* engine, const fx_reg* entry);
 
 static void sine_init(sine_gen* gen, double freq, int sample_rate);
 static void sine_fill(sine_gen* gen, float* buf, int count);
@@ -31,7 +35,20 @@ static int compare_floats(const void* a, const void* b);
 
 int profile_effect(const char* module_name);
 
-int main(int argc, char *argv[]) {
+
+#ifdef EXTERNAL_TEST_MAIN
+int effect_profiler_main(void)      // on the Seed3: called by main in the test harness
+{
+	int failures = 0;
+	for (int i = 0; i < fx_registry_count; i++) {
+		failures += (profile_effect(fx_registry[i].name) != 0);
+	}
+	printf("PROFILE DONE %d\n", failures);
+	return failures;
+}
+#else
+int main(int argc, char *argv[])                      // on desktop: we run the good old main
+{
 
 	int process_err;
 
@@ -62,6 +79,7 @@ int main(int argc, char *argv[]) {
 
 	return 0;
 }
+#endif
 
 int profile_effect(const char* effect_name) {
 
@@ -84,6 +102,7 @@ int profile_effect(const char* effect_name) {
 	effects_engine* engine = create_engine(entry);
 	if (engine == NULL) {
 		fprintf(stderr, "error: could not create effect '%s'\n", effect_name);
+		return 1;
 	}
 
 	float sink = 0;
@@ -115,14 +134,14 @@ int profile_effect(const char* effect_name) {
 
 	printf("effect: %-17s --- median: %-12.3fus --- worst: %-12.3fus --- %-6.3f%% of budget\n", effect_name, median_run_us, worst_run_us, (median_run_us / BUDGET_US) * 100 );
 
-	destroy_engine(engine);
+	destroy_engine(engine, entry);
 	return 0;
 }
 
 // Allocates and builds an engine from its registry entry. Returns NULL on failure
 static effects_engine* create_engine(const fx_reg* entry) {
 
-	effects_engine* engine = calloc(1, entry->size);
+	effects_engine* engine = plat_alloc(PLAT_MEM_FAST, entry->size);
 	if (engine == NULL) {
 		return NULL;
 	}
@@ -134,7 +153,7 @@ static effects_engine* create_engine(const fx_reg* entry) {
 }
 
 // Frees what the engine owns, then the engine itself.
-static void destroy_engine(effects_engine* engine) {
+static void destroy_engine(effects_engine* engine, const fx_reg* entry) {
 
 	if (engine == NULL) {
 		return;
@@ -144,7 +163,7 @@ static void destroy_engine(effects_engine* engine) {
 		engine->freedom(engine);
 	}
 	
-	free(engine);
+	plat_free(engine, entry->size);
 }
 
 static void sine_init(sine_gen* gen, double freq, int sample_rate) {

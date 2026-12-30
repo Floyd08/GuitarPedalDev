@@ -11,8 +11,8 @@ static char   line[100];
 static size_t line_len = 0;
 
 // Sends whatever is in the buffer, without adding a newline
-static void send_partial()
-{
+static void send_partial() {
+	
 	if(line_len > 0)
 	{
 		line[line_len] = '\0';
@@ -22,8 +22,8 @@ static void send_partial()
 }
 
 // Called by Unity for every character it prints
-extern "C" void unity_output_char(int c)
-{
+extern "C" void unity_output_char(int c) {
+	
 	if(c == '\n')
 	{
 		line[line_len] = '\0';
@@ -43,7 +43,16 @@ extern "C" void unity_output_char(int c)
 }
 
 // Called by Unity at the end of each test and of the run: send any part line
-extern "C" void unity_output_flush(void)
-{
+extern "C" void unity_output_flush(void) {
+	
 	send_partial();
+}
+
+extern "C" int _write(int fd, char* ptr, int len) {
+	
+	(void)fd;								// stdout and stderr both go to USB
+	for (int i = 0; i < len; i++) {
+		unity_output_char(ptr[i]);			// the same line buffering as Unity's output
+	}
+	return len;
 }

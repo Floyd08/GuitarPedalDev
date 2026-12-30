@@ -22,10 +22,10 @@ onepole* op_new(int filter_type, float frequency, float dbGain, int sample_rate)
         return tmp;
     }
 
-    // Helper variables (computed in double; K blows up near Nyquist)
+    // Helper variables (computed in float; K blows up near Nyquist)
     
-    double A = pow(10.0, dbGain / 40.0);                 // sqrt of linear gain
-    double K = tan(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
+    float A = powf(10.0, dbGain / 40.0);                 // sqrt of linear gain
+    float K = tanf(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
 
     op_load_coefficients(tmp, filter_type, A, K);
 
@@ -46,8 +46,8 @@ onepole* op_update(onepole* filter, int filter_type, float frequency, float dbGa
 
     // Helper variables (computed in double; K blows up near Nyquist)
     
-    double A = pow(10.0, dbGain / 40.0);                 // sqrt of linear gain
-    double K = tan(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
+    float A = powf(10.0, dbGain / 40.0);                 // sqrt of linear gain
+    float K = tanf(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
 
     op_load_coefficients(tmp, filter_type, A, K);
 
@@ -91,7 +91,7 @@ void op_print_info(onepole* op){
 // s' = s/wc  ->  (1/K) * (1 - z^-1) / (1 + z^-1),  K = tan(wc/2).
 // All coefficients are returned already normalized by a0.
 void op_load_coefficients(onepole* op, int filter_type, double A, double K){
-    double a0;
+    float a0;
 
     switch (filter_type){
     case OP_LOWPASS:                    // H(s') = 1 / (s' + 1)

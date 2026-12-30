@@ -3,7 +3,7 @@
  * running on my desktop and then runs its tests and returns the output on that 
  * same serial port
  */
-
+#include <cstdio>
 #include <cstring>
 #include "daisy_seed.h"
 #include "plat_alloc.h"
@@ -20,6 +20,8 @@ extern "C" {
 	int  test_fx_chain_main(void);
 	void test_fx_chain_setUp(void);
 	void test_fx_chain_tearDown(void);
+	// defined in effect_profiler.c
+	int effect_profiler_main(void);
 
 	// Unity calls these before and after every test: pass the call on to the current suite
 	static void (*suite_setUp)(void) = nullptr;
@@ -51,6 +53,7 @@ int main(void) {
 
 	chip.Init();
 	chip.StartLog(true);
+	setvbuf(stdout, NULL, _IONBF, 0);		// printf goes straight to _write: newlib would otherwise hold it back
 	if (plat_alloc_init() != 0) {
 		chip.PrintLine("plat_alloc_init failed");	// BIG allocations will all return NULL
 	}
@@ -88,6 +91,9 @@ int main(void) {
 	suite_setUp = test_fx_chain_setUp;
 	suite_tearDown = test_fx_chain_tearDown;
 	failures += test_fx_chain_main();
+
+	// run the profiler
+	failures += effect_profiler_main();
 
 	chip.PrintLine("DONE %d", failures);
 
