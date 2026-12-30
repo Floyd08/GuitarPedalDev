@@ -18,17 +18,33 @@ CPP_SOURCES = seed3_test_harness.cpp unity_output.cpp
 # C: the tests, Unity, and the code under test (dsp_lib)
 C_SOURCES = \
 	$(REPO_DIR)/src/tests/test_dsp_tools.c \
+	$(REPO_DIR)/src/tests/test_fx_chain.c \
 	$(UNITY_DIR)/unity.c \
 	$(REPO_DIR)/src/util/plat_alloc_seed.c \
 	seed_alloc.c \
 	$(REPO_DIR)/src/util/dsp_tools.c \
 	$(REPO_DIR)/src/util/test_signals.c \
 	$(REPO_DIR)/extensions/BiquadFilter/Biquad.c \
-	$(REPO_DIR)/extensions/BiquadFilter/one_pole.c
+	$(REPO_DIR)/extensions/BiquadFilter/one_pole.c \
+	$(REPO_DIR)/src/fx_chain.c \
+	$(REPO_DIR)/src/effects_engine.c \
+	$(REPO_DIR)/src/effect_registry.c \
+	$(REPO_DIR)/src/amp_model.c \
+	$(REPO_DIR)/src/effects/amplitude_effects.c \
+	$(REPO_DIR)/src/effects/bitcrush_effects.c \
+	$(REPO_DIR)/src/effects/compressor_effects.c \
+	$(REPO_DIR)/src/effects/delay_effects.c \
+	$(REPO_DIR)/src/effects/EQ_effects.c \
+	$(REPO_DIR)/src/effects/gain_effects.c \
+	$(REPO_DIR)/src/effects/master_effects.c \
+	$(REPO_DIR)/src/effects/modulation_effects.c \
+	$(REPO_DIR)/src/effects/reverb_effects.c
 
 C_INCLUDES = \
 	-I. \
 	-I$(UNITY_DIR) \
+	-I$(REPO_DIR)/src \
+	-I$(REPO_DIR)/src/effects \
 	-I$(REPO_DIR)/src/util \
 	-I$(REPO_DIR)/extensions/BiquadFilter
 

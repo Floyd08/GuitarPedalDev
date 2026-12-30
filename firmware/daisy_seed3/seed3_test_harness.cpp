@@ -8,9 +8,25 @@
 #include "daisy_seed.h"
 #include "plat_alloc.h"
 
-using namespace daisy;
+using namespace daisy;	
 
-extern "C" int test_dsp_tools_main(void);   // defined in test_dsp_tools.c
+extern "C" {
+
+	// defined in test_dsp_tools.c
+	int  test_dsp_tools_main(void);
+	void test_dsp_tools_setUp(void);
+	void test_dsp_tools_tearDown(void);
+	// defined in test_fx_chain.c
+	int  test_fx_chain_main(void);
+	void test_fx_chain_setUp(void);
+	void test_fx_chain_tearDown(void);
+
+	// Unity calls these before and after every test: pass the call on to the current suite
+	static void (*suite_setUp)(void) = nullptr;
+	static void (*suite_tearDown)(void) = nullptr;
+	void setUp(void)    { if (suite_setUp)    suite_setUp(); }
+	void tearDown(void) { if (suite_tearDown) suite_tearDown(); }
+}
 
 DaisySeed chip;
 
@@ -52,7 +68,16 @@ int main(void) {
 	chip.SetLed(true);										// set a solid LED to indicate testing has begun			
 
 	int failures = 0;
+
+	// dsp_tools test suite
+	suite_setUp = test_dsp_tools_setUp;  
+	suite_tearDown = test_dsp_tools_tearDown;
 	failures += test_dsp_tools_main();
+
+	// fx_chain test suite
+	suite_setUp = test_fx_chain_setUp;
+	suite_tearDown = test_fx_chain_tearDown;
+	failures += test_fx_chain_main();
 
 	chip.PrintLine("DONE %d", failures);
 

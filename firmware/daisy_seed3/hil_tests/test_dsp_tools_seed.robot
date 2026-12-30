@@ -29,7 +29,7 @@ DSP Tools Unit Tests Pass On The Seed
     # Unity's last line is exactly OK or FAIL, then the harness's own DONE line
     ${result}=        Wait For Line    ^(OK|FAIL)$    timeout=5s
     Should Be Equal   ${result}    OK
-    Wait For Line     ^DONE 0$    timeout=5s
+    Wait For Line     ^DONE 0$    timeout=120s
 
 *** Keywords ***
 Flash Firmware

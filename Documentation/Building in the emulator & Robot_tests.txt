@@ -12,3 +12,7 @@ cd firmware/daisy_seed3
 make clean
 make
 
+remember to switch on the python virtual environment before running the above:
+
+.\.venv-hil\bin\Activate.ps1
+

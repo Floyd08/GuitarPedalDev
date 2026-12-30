@@ -14,7 +14,12 @@
 static void ap_close(void);		// frees the allpass under test (defined with the allpass tests)
 static void vc_close_all(void);	// frees the comb filters under test (defined with the comb tests)
 
-void setUp(void) {}				// runs before each test
+#ifdef EXTERNAL_TEST_MAIN
+#define setUp		test_dsp_tools_setUp		// on the Seed the harness owns setUp/tearDown,
+#define tearDown	test_dsp_tools_tearDown		// and calls this suite's through these names
+#endif
+
+void setUp(void) {}											// runs before each test
 void tearDown(void) { ap_close(); vc_close_all(); }			// runs after each test
 
 // Ring buffer tests
