@@ -4,12 +4,22 @@
 #include <stdlib.h>
 #include <string.h>
 #include "unity.h"
+#include "plat_alloc.h"
 #include "dsp_tools.h"
+
+#ifndef TEST_BUFFER
+#define TEST_BUFFER			// desktop and Renode: big test arrays stay ordinary statics
+#endif
 
 static void ap_close(void);		// frees the allpass under test (defined with the allpass tests)
 static void vc_close_all(void);	// frees the comb filters under test (defined with the comb tests)
 
-void setUp(void) {}				// runs before each test
+#ifdef EXTERNAL_TEST_MAIN
+#define setUp		test_dsp_tools_setUp		// on the Seed the harness owns setUp/tearDown,
+#define tearDown	test_dsp_tools_tearDown		// and calls this suite's through these names
+#endif
+
+void setUp(void) {}											// runs before each test
 void tearDown(void) { ap_close(); vc_close_all(); }			// runs after each test
 
 // Ring buffer tests
@@ -47,7 +57,12 @@ void test_verb_comb_delay_equals_buffer_length(void);
 void test_verb_comb_update_gain_applies_new_gain(void);
 void test_verb_comb_update_gain_preserves_state(void);
 
-int main(void) {
+#ifdef EXTERNAL_TEST_MAIN
+int test_dsp_tools_main(void)       // on the Seed3: called by main in the test harness
+#else
+int main(void)                      // on desktop: we run the good old main
+#endif 
+{
 
 	UNITY_BEGIN();
 
@@ -109,7 +124,7 @@ void test_ring_buffer() {
 	};
 
 	ring_buffer r_buf;
-	r_buffer_init(&r_buf, 16);
+	r_buffer_init(&r_buf, PLAT_MEM_BIG, 16);
 	int delay = 8;						//delay by 8 samples
 
 
@@ -187,7 +202,7 @@ static int ap_open(unsigned int length_ms, unsigned int dl_length, int sample_ra
 	ap_close();
 	memset(&ap, 0xA5, sizeof ap);
 
-	int rc = allpass_init(&ap, length_ms, dl_length, sample_rate, gain);
+	int rc = allpass_init(&ap, PLAT_MEM_BIG, length_ms, dl_length, sample_rate, gain);
 	ap_needs_free = (rc == 0);
 	return rc;
 }
@@ -340,7 +355,7 @@ void test_allpass_zero_gain_is_pure_delay(void) {
 void test_allpass_matches_difference_equation(void) {
 
 	enum { N = 20 * AP_LINE };					// twenty trips around the delay line
-	static float in[N], expected[N], actual[N];
+	static TEST_BUFFER float in[N], expected[N], actual[N];
 	const float gains[] = { 0.5f, 0.9f, -0.6f };
 	char msg[32];
 
@@ -364,7 +379,7 @@ void test_allpass_unity_magnitude_response(void) {
 	enum { N = 100 * AP_D, SETTLE = 80 * AP_D };	// 100 ms, skipping the first 80 ms
 	// period in samples: 0 = DC, 2 = Nyquist, the rest are sines from 480 Hz to 6.9 kHz
 	const int periods[] = { 0, 2, 100, 64, 20, 7 };
-	static float in[N], out[N];
+	static TEST_BUFFER float in[N], out[N];
 	const float g = 0.7f;
 	char msg[32];
 
@@ -400,7 +415,7 @@ void test_allpass_unity_magnitude_response(void) {
 void test_allpass_impulse_energy_is_unity(void) {
 
 	enum { N = 200 * AP_D };					// 200 echoes
-	static float h[N];
+	static TEST_BUFFER float h[N];
 	const float g = 0.9f;
 	double energy = 0.0;
 	float tail = 0.0f;
@@ -563,7 +578,7 @@ static int vc_open(int slot, unsigned int length_ms, unsigned int dl_length, int
 	vc_close(slot);
 	memset(&vc[slot], 0xA5, sizeof vc[slot]);
 
-	int rc = verb_comb_init(&vc[slot], length_ms, dl_length, sample_rate, lpf_hz, gain);
+	int rc = verb_comb_init(&vc[slot], PLAT_MEM_BIG, length_ms, dl_length, sample_rate, lpf_hz, gain);
 	vc_needs_free[slot] = (rc == 0);
 	return rc;
 }
@@ -627,7 +642,7 @@ static void reference_comb(const float* x, float* y, int n, int d, float g, floa
 static double comb_sine_gain(float lpf_hz, float g, int period) {
 
 	enum { N = 100 * VC_D, SETTLE = 80 * VC_D };
-	static float in[N], out[N];
+	static TEST_BUFFER float in[N], out[N];
 
 	for (int i = 0; i < N; i++) {
 		in[i] = sinf(TWO_PI * (float)(i % period) / (float)period);
@@ -752,7 +767,7 @@ void test_verb_comb_zero_gain_is_pure_delay(void) {
 void test_verb_comb_matches_reference_model(void) {
 
 	enum { N = 20 * VC_LINE };					// twenty trips around the delay line
-	static float in[N], expected[N], actual[N];
+	static TEST_BUFFER float in[N], expected[N], actual[N];
 	const float gains[] = { 0.5f, 0.84f, -0.6f };
 	const float damping[] = { VC_DAMP_LOW, VC_DAMP_MID, VC_DAMP_HIGH };
 	char msg[48];
@@ -821,7 +836,7 @@ void test_verb_comb_impulse_tail_decays(void) {
 
 	// g = 0.95 with a 1 ms loop: undamped, the tail would take about 0.13 s to fall 60 dB
 	enum { TRIPS = 300, N = TRIPS * VC_D };			// 0.3 s
-	static float h[N];
+	static TEST_BUFFER float h[N];
 	const float g = 0.95f;
 	float envelope = 1.0f;							// g^(k-1) for the k-th echo
 	float peak = 0.0f;
@@ -850,7 +865,8 @@ void test_verb_comb_impulse_tail_decays(void) {
 void test_verb_comb_instances_are_independent(void) {
 
 	enum { N = 20 * VC_LINE };
-	static float in[N], busy[N], quiet[N], solo[N], silence[N];
+	static TEST_BUFFER float in[N], busy[N], quiet[N], solo[N], silence[N];
+	memset(silence, 0, sizeof silence);
 	uint32_t seed = 777u;
 
 	for (int i = 0; i < N; i++) {

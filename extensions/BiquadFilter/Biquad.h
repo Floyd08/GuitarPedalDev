@@ -28,11 +28,7 @@ typedef enum {
 	ALLPASS		= 7,
 } FILTER_TYPES;
 
-biquad* bq_new(int filter_type,
-				float frequency,
-				float q,
-				float dbGain,
-				int sample_rate);
+biquad* bq_new(int filter_type, float frequency, float q, float dbGain, int sample_rate);
 
 void bq_update(biquad* filter, int filter_type, float frequency, float Q, float dbGain, int sample_rate);
 

@@ -4,12 +4,13 @@
 #include "effect_registry.h"
 #include "fx_chain.h"
 #include "control_def.h"
+#include "plat_alloc.h"
 
 static bool enabled_effects[CHAIN_SLOTS] = {false};
 static effects_engine* fx_pointers[CHAIN_SLOTS] = {NULL};
 
 static effects_engine* create_fx_engine(const fx_reg* reg, int sample_rate, int buffer_size);
-static void destroy_fx_engine(effects_engine* engine);
+static void destroy_fx_engine(const fx_reg* reg, effects_engine* engine);
 static void destroy_all_engines(void);
 static int find_slot(const char* effect_name);
 
@@ -165,7 +166,8 @@ static effects_engine* create_fx_engine(const fx_reg* reg, int sample_rate, int 
 		return NULL;
 	}
 
-	effects_engine* engine = calloc(1, reg->size);
+	//effects_engine* engine = calloc(1, reg->size);
+	effects_engine* engine = plat_alloc(PLAT_MEM_FAST, reg->size);
 	if (engine == NULL) {
 
 		fprintf(stderr, "Failed to allocate memory for engine: %s\n", reg->name);
@@ -176,9 +178,9 @@ static effects_engine* create_fx_engine(const fx_reg* reg, int sample_rate, int 
 	return engine;
 }
 
-static void destroy_fx_engine(effects_engine* engine) {
+static void destroy_fx_engine(const fx_reg* reg, effects_engine* engine) {
 
-	if (engine == NULL) {
+	if (engine == NULL || reg == NULL) {
 		return;
 	}
 
@@ -186,8 +188,9 @@ static void destroy_fx_engine(effects_engine* engine) {
 
 		engine->freedom(engine);
 	}
+	//free(engine);
+	plat_free(engine, reg->size);
 
-	free(engine);
 }
 
 static int find_slot(const char* effect_name) {
@@ -208,7 +211,8 @@ static void destroy_all_engines(void) {
 
 	for (int i = 0; i < CHAIN_SLOTS; i++) {
 
-		destroy_fx_engine(fx_pointers[i]);
+		const fx_reg* reg = fx_registry_find(ordered_effects[i]);
+		destroy_fx_engine(reg, fx_pointers[i]);
 		fx_pointers[i] = NULL;
 		enabled_effects[i] = false;
 	}

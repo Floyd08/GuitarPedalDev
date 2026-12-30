@@ -20,14 +20,16 @@ void delay_engine_init(delay_engine* dl_engine, int sample_rate, int buffer_size
 	base.freedom = delay_free;
 	dl_engine->base = base;
 
-	r_buffer_init(&dl_engine->r_buf, DFLT_BUFFER_SIZE);
+	r_buffer_init(&dl_engine->r_buf, PLAT_MEM_BIG, DFLT_BUFFER_SIZE);
 	dl_engine->low_pass = bq_new(LOWPASS, 3000, 0.7071, -3, sample_rate);
 	
 	set_delay_time(&dl_engine->base, DFLT_DELAY);
 	set_delay_fdbk_gain(&dl_engine->base, DFLT_DLY_GAIN);
 	set_delay_wet_mix(&dl_engine->base, DFLT_WET_MIX);
 	
-	dl_engine->delay_scratch = calloc(buffer_size, sizeof(float));
+	// dl_engine->delay_scratch = calloc(buffer_size, sizeof(float));
+	dl_engine->delay_scratch = plat_alloc(PLAT_MEM_FAST, buffer_size * sizeof(float));
+	dl_engine->buffer_size = buffer_size;
 	dl_engine->sample_rate = sample_rate;
 
 	dl_engine->base.bypass = OFF;
@@ -66,7 +68,8 @@ void delay_free(effects_engine* engine) {
 
 	r_buffer_free(&dl_engine->r_buf);
 	bq_destroy(dl_engine->low_pass);
-	free(dl_engine->delay_scratch);
+	// free(dl_engine->delay_scratch);
+	plat_free(dl_engine->delay_scratch, dl_engine->buffer_size * sizeof(float));
 }
 
 int ms_to_samples(int time_ms, int sample_rate) {

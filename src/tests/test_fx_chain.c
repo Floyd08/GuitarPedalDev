@@ -1,5 +1,5 @@
-#include <math.h>
 #define _USE_MATH_DEFINES
+#include <math.h>
 
 #include "unity.h"
 #include "fx_chain.h"
@@ -20,6 +20,11 @@ void test_remove_and_readd_keeps_engine(void);
 void test_unknown_names_are_rejected(void);
 void test_free_then_init_again(void);
 
+#ifdef EXTERNAL_TEST_MAIN
+#define setUp		test_fx_chain_setUp
+#define tearDown	test_fx_chain_tearDown
+#endif
+
 void setUp(void) {
 	TEST_ASSERT_EQUAL_INT_MESSAGE(0, fx_chain_init(&chain, TEST_SAMPLE_RATE, TEST_BUFFER_SIZE), "fx_chain_init failed");
 }
@@ -28,7 +33,12 @@ void tearDown(void) {
 	fx_chain_free(&chain);
 }
 
-int main(void) {
+#ifdef EXTERNAL_TEST_MAIN
+int test_fx_chain_main(void)       // on the Seed3: called by main in the test harness
+#else
+int main(void)                      // on desktop: we run the good old main
+#endif  
+{
 
 	UNITY_BEGIN();
 

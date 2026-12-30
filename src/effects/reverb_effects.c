@@ -1,6 +1,6 @@
 #include <math.h>
 #include "reverb_effects.h"
-// #include "gain_effects.h"
+#include "plat_alloc.h"
 
 const ControlDef series_ap_reverb_controls[S5_RVRB_NUM_CONTROLS] = {
 	[S5_RVRB_CTRL_VERB] = {.name = "s5_rvrb_verb", .label = "Verb", .type = CTRL_KNOB, .row = VERB_ROW_NUM, .default_value = DFLT_VERB_WET, .update_func = set_sap_rvrb_wet_mix, .units = "" },
@@ -29,11 +29,11 @@ void series_ap_reverb_engine_init(series_ap_reverb_engine* r_engine, int sample_
 	base.freedom = series_ap_reverb_free;
 	r_engine->base = base;
 
-	allpass_init(&r_engine->ap_array[4], SERIES_AP_5_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
-	allpass_init(&r_engine->ap_array[3], SERIES_AP_4_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
-	allpass_init(&r_engine->ap_array[2], SERIES_AP_3_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
-	allpass_init(&r_engine->ap_array[1], SERIES_AP_2_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
-	allpass_init(&r_engine->ap_array[0], SERIES_AP_1_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
+	allpass_init(&r_engine->ap_array[4], PLAT_MEM_BIG, SERIES_AP_5_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
+	allpass_init(&r_engine->ap_array[3], PLAT_MEM_BIG, SERIES_AP_4_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
+	allpass_init(&r_engine->ap_array[2], PLAT_MEM_BIG, SERIES_AP_3_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
+	allpass_init(&r_engine->ap_array[1], PLAT_MEM_BIG, SERIES_AP_2_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
+	allpass_init(&r_engine->ap_array[0], PLAT_MEM_BIG, SERIES_AP_1_MS, DFLT_DL_SIZE, sample_rate, DFLT_VERB_GAIN);
 	
 	set_sap_rvrb_decay(&r_engine->base, DFLT_VERB_GAIN);
 	set_sap_rvrb_wet_mix(&r_engine->base, DFLT_VERB_WET);
@@ -129,13 +129,13 @@ void freeverb_reverb_engine_init(freeverb_reverb_engine* r_engine, int sample_ra
 	
 	for (int i = 0; i < FREEVERB_NUM_COMBS; i++) {
 
-		verb_comb_init(&r_engine->comb_array[i], comb_ms[i], DFLT_DL_SIZE, sample_rate, COMB_LPF_DFLT_CUTOFF, 0.0f);			// initialise comb filters. Real gain is set wtih decay setting
+		verb_comb_init(&r_engine->comb_array[i], PLAT_MEM_BIG, comb_ms[i], DFLT_DL_SIZE, sample_rate, COMB_LPF_DFLT_CUTOFF, 0.0f);			// initialise comb filters. Real gain is set wtih decay setting
 	}
 	
 
 	float allpass_ms[FREEVERB_NUM_ALLPASS] = FREEVERB_AP_MS;
 	for (int i = 0; i < FREEVERB_NUM_ALLPASS; i++) {
-		allpass_init(&r_engine->ap_array[i], allpass_ms[i], DFLT_DL_SIZE, sample_rate, DFLT_AP_GAIN);
+		allpass_init(&r_engine->ap_array[i], PLAT_MEM_BIG, allpass_ms[i], DFLT_DL_SIZE, sample_rate, DFLT_AP_GAIN);
 	}
 	
 	set_freeverb_decay(&r_engine->base, DFLT_DECAY_SET);

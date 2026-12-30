@@ -1,0 +1,9 @@
+docker run --rm -it -v "${PWD}:/work" -v "C:\Users\cwlau\vs-code-workspace\DaisyExamples\libDaisy:/libDaisy" ghcr.io/floyd08/guitar_pedal_dev-embedded:9f5ddc5 bash
+
+Check for the Seed3 in dfu-util. Should appear on: [0483:df11]
+dfu-util -l
+
+flash the test harness
+dfu-util -a 0 -s 0x08000000:leave -D build/seed3_test_harness.bin
+
+robot --outputdir build-hil --variable PORT:COM9 firmware/daisy_seed3/hil_tests/test_dsp_tools_seed.robot
