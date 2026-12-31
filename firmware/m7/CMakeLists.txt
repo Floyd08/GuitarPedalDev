@@ -70,4 +70,24 @@ set_target_properties(m7_test_fx_chain PROPERTIES
 	LINK_DEPENDS ${M7_LINKER_SCRIPT}    # relink when the linker script changes
 )
 
+add_executable(m7_test_one_pole)
+target_link_libraries(m7_test_one_pole PRIVATE m7_runtime unity::framework dsp_lib)
+target_sources(m7_test_one_pole PRIVATE ${PROJECT_SOURCE_DIR}/src/tests/test_one_pole.c)
+target_compile_options(m7_test_one_pole PRIVATE -Wall -Wextra)
+target_link_options(m7_test_one_pole PRIVATE -Wl,-u,_printf_float -Wl,-Map=m7_test_one_pole.map)
+set_target_properties(m7_test_one_pole PROPERTIES
+	SUFFIX ".elf"                       # name the output m7_test_one_pole.elf
+	LINK_DEPENDS ${M7_LINKER_SCRIPT}    # relink when the linker script changes
+)
+
+add_executable(m7_test_biquad)
+target_link_libraries(m7_test_biquad PRIVATE m7_runtime unity::framework dsp_lib)
+target_sources(m7_test_biquad PRIVATE ${PROJECT_SOURCE_DIR}/src/tests/test_biquad.c)
+target_compile_options(m7_test_biquad PRIVATE -Wall -Wextra)
+target_link_options(m7_test_biquad PRIVATE -Wl,-u,_printf_float -Wl,-Map=m7_test_biquad.map)
+set_target_properties(m7_test_biquad PROPERTIES
+	SUFFIX ".elf"                       # name the output m7_test_biquad.elf
+	LINK_DEPENDS ${M7_LINKER_SCRIPT}    # relink when the linker script changes
+)
+
 

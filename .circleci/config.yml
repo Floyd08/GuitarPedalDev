@@ -157,7 +157,7 @@ jobs:
           command: cmake -S . -B build-arm -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake -DBUILD_HOST_APP=OFF
       - run:
           name: Build
-          command: cmake --build build-arm --target m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain -j2
+          command: cmake --build build-arm --target m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain m7_test_one_pole m7_test_biquad -j2
       - run:
           name: Build the base commit, for the size comparison
           command: |
@@ -176,7 +176,7 @@ jobs:
             cmake -S /tmp/base -B /tmp/base/build-arm \
               -DCMAKE_TOOLCHAIN_FILE=/tmp/base/cmake/arm-none-eabi.cmake -DBUILD_HOST_APP=OFF \
               || echo "The base commit could not be configured for the M7"
-            for target in m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain; do
+            for target in m7_hello m7_test_dsp_tools m7_test_metrics m7_test_fx_chain m7_test_one_pole m7_test_biquad; do
               cmake --build /tmp/base/build-arm --target "$target" -j2 \
                 || echo "$target did not build at the base commit"
             done

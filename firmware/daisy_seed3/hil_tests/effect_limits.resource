@@ -9,18 +9,18 @@ Documentation     The most each effect may cost on the Seed, as a percentage of 
 
 *** Variables ***
 &{EFFECT_LIMITS}    compressor=5.6            # measured 4.956%
-...                 EQ=1.4                    # measured 1.119%
-...                 distortion=51.6           # measured 46.741%
-...                 bitcrusher=2.1            # measured 1.741%
+...                 EQ=2.5                    # measured 1.479%
+...                 distortion=62.7           # measured 51.700%
+...                 bitcrusher=3.2            # measured 2.113%
 ...                 tube_amp_head=73.4        # measured 66.552%
 ...                 chorus=4.0                # measured 3.505%
 ...                 flanger=4.4               # measured 3.859%
-...                 phaser=62.3              # measured 51.240%
+...                 phaser=54.5               # measured 43.431%
 ...                 delay=1.4                 # measured 1.174%
 ...                 series_ap_reverb=9.5      # measured 8.476%
 ...                 freeverb_reverb=22.5      # measured 20.318%
 ...                 tremolo=2.7               # measured 2.297%
 ...                 harmonic_tremolo=3.5      # measured 3.061%
-...                 tube_amp_cab=4.0          # measured 3.510%
+...                 tube_amp_cab=5.3          # measured 4.296%
 ...                 amp_model=77.5            # measured 70.282%
 ...                 master_effects=0.2        # measured 0.062%

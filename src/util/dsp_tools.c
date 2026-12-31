@@ -422,7 +422,7 @@ void low_freq_oscillator_init(low_freq_oscillator* lfo, float rate_Hz, int sampl
 float process_lfo(low_freq_oscillator* lfo) {
 
 	float out;
-	out = sinf(lfo->phase * TWO_PI);
+	out = sinf(lfo->phase * (float)TWO_PI);
 
 	lfo->phase = lfo->phase + lfo->phi_increment;
 	if (lfo->phase >= 1.0f) {
