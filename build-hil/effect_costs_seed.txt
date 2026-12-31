@@ -1,16 +1,16 @@
-effect: compressor        --- median: 132.484     us --- worst: 132.500     us --- 4.968 % of budget
-effect: EQ                --- median: 39.453      us --- worst: 39.469      us --- 1.479 % of budget
-effect: distortion        --- median: 1379.750    us --- worst: 1380.766    us --- 51.734% of budget
-effect: bitcrusher        --- median: 56.359      us --- worst: 56.375      us --- 2.113 % of budget
-effect: tube_amp_head     --- median: 1938.062    us --- worst: 1939.391    us --- 72.668% of budget
-effect: chorus            --- median: 92.578      us --- worst: 93.578      us --- 3.471 % of budget
-effect: flanger           --- median: 108.312     us --- worst: 110.125     us --- 4.061 % of budget
-effect: phaser            --- median: 1150.172    us --- worst: 1162.594    us --- 43.126% of budget
-effect: delay             --- median: 34.500      us --- worst: 34.734      us --- 1.294 % of budget
-effect: series_ap_reverb  --- median: 225.969     us --- worst: 228.062     us --- 8.473 % of budget
-effect: freeverb_reverb   --- median: 539.594     us --- worst: 541.828     us --- 20.232% of budget
-effect: tremolo           --- median: 60.094      us --- worst: 61.000      us --- 2.253 % of budget
-effect: harmonic_tremolo  --- median: 86.969      us --- worst: 87.891      us --- 3.261 % of budget
-effect: tube_amp_cab      --- median: 114.562     us --- worst: 114.672     us --- 4.296 % of budget
-effect: amp_model         --- median: 2053.797    us --- worst: 2055.031    us --- 77.008% of budget
-effect: master_effects    --- median: 1.656       us --- worst: 1.656       us --- 0.062 % of budget
+effect: compressor        --- median: 132.188     us --- worst: 132.203     us --- 4.956 % of budget
+effect: EQ                --- median: 39.453      us --- worst: 39.453      us --- 1.479 % of budget
+effect: distortion        --- median: 1373.719    us --- worst: 1374.078    us --- 51.508% of budget
+effect: bitcrusher        --- median: 56.047      us --- worst: 56.047      us --- 2.101 % of budget
+effect: tube_amp_head     --- median: 1937.422    us --- worst: 1947.359    us --- 72.644% of budget
+effect: chorus            --- median: 90.688      us --- worst: 92.516      us --- 3.400 % of budget
+effect: flanger           --- median: 110.328     us --- worst: 112.547     us --- 4.137 % of budget
+effect: phaser            --- median: 1154.859    us --- worst: 1158.375    us --- 43.302% of budget
+effect: delay             --- median: 34.250      us --- worst: 34.406      us --- 1.284 % of budget
+effect: series_ap_reverb  --- median: 225.984     us --- worst: 228.062     us --- 8.473 % of budget
+effect: freeverb_reverb   --- median: 540.109     us --- worst: 541.859     us --- 20.252% of budget
+effect: tremolo           --- median: 62.266      us --- worst: 63.484      us --- 2.335 % of budget
+effect: harmonic_tremolo  --- median: 89.250      us --- worst: 89.641      us --- 3.346 % of budget
+effect: tube_amp_cab      --- median: 115.156     us --- worst: 115.328     us --- 4.318 % of budget
+effect: amp_model         --- median: 2079.578    us --- worst: 2081.141    us --- 77.974% of budget
+effect: master_effects    --- median: 1.656       us --- worst: 1.672       us --- 0.062 % of budget

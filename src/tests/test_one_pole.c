@@ -19,48 +19,58 @@
 // Long enough for the impulse response of every filter measured here to decay to nothing
 #define IMPULSE_LEN 2048
 
+#ifdef EXTERNAL_TEST_MAIN
+#define setUp		test_one_pole_setUp		// on the Seed the harness owns setUp/tearDown,
+#define tearDown	test_one_pole_tearDown	// and calls this suite's through these names
+#endif
+
 void setUp(void) {}
 void tearDown(void) {}
 
-void test_new_rejects_invalid_frequency(void);
-void test_new_clears_state(void);
-void test_lowpass_response(void);
-void test_highpass_response(void);
-void test_allpass_response(void);
-void test_lowshelf_response(void);
-void test_highshelf_response(void);
-void test_shelves_flat_at_zero_gain(void);
-void test_unknown_type_passthrough(void);
-void test_stable_across_cutoffs(void);
-void test_process_impulse(void);
-void test_process_null_returns_input(void);
-void test_update_matches_new(void);
-void test_update_preserves_state(void);
-void test_update_rejects_invalid_frequency(void);
+void op_test_new_rejects_invalid_frequency(void);
+void op_test_new_clears_state(void);
+void op_test_lowpass_response(void);
+void op_test_highpass_response(void);
+void op_test_allpass_response(void);
+void op_test_lowshelf_response(void);
+void op_test_highshelf_response(void);
+void op_test_shelves_flat_at_zero_gain(void);
+void op_test_unknown_type_passthrough(void);
+void op_test_stable_across_cutoffs(void);
+void op_test_process_impulse(void);
+void op_test_process_null_returns_input(void);
+void op_test_update_matches_new(void);
+void op_test_update_preserves_state(void);
+void op_test_update_rejects_invalid_frequency(void);
 
-int main(void) {
-
+#ifdef EXTERNAL_TEST_MAIN
+int test_one_pole_main(void)            // on the Seed3: called by the harness, which set up plat_alloc
+{
+#else
+int main(void)                          // on desktop
+{
 	if (plat_alloc_init() != 0){
 		return 1;
 	}
+#endif
 
 	UNITY_BEGIN();
 
-	RUN_TEST(test_new_rejects_invalid_frequency);
-	RUN_TEST(test_new_clears_state);
-	RUN_TEST(test_lowpass_response);
-	RUN_TEST(test_highpass_response);
-	RUN_TEST(test_allpass_response);
-	RUN_TEST(test_lowshelf_response);
-	RUN_TEST(test_highshelf_response);
-	RUN_TEST(test_shelves_flat_at_zero_gain);
-	RUN_TEST(test_unknown_type_passthrough);
-	RUN_TEST(test_stable_across_cutoffs);
-	RUN_TEST(test_process_impulse);
-	RUN_TEST(test_process_null_returns_input);
-	RUN_TEST(test_update_matches_new);
-	RUN_TEST(test_update_preserves_state);
-	RUN_TEST(test_update_rejects_invalid_frequency);
+	RUN_TEST(op_test_new_rejects_invalid_frequency);
+	RUN_TEST(op_test_new_clears_state);
+	RUN_TEST(op_test_lowpass_response);
+	RUN_TEST(op_test_highpass_response);
+	RUN_TEST(op_test_allpass_response);
+	RUN_TEST(op_test_lowshelf_response);
+	RUN_TEST(op_test_highshelf_response);
+	RUN_TEST(op_test_shelves_flat_at_zero_gain);
+	RUN_TEST(op_test_unknown_type_passthrough);
+	RUN_TEST(op_test_stable_across_cutoffs);
+	RUN_TEST(op_test_process_impulse);
+	RUN_TEST(op_test_process_null_returns_input);
+	RUN_TEST(op_test_update_matches_new);
+	RUN_TEST(op_test_update_preserves_state);
+	RUN_TEST(op_test_update_rejects_invalid_frequency);
 
 	return UNITY_END();
 }
@@ -133,7 +143,7 @@ static void check_passthrough(int filter_type, float dbGain) {
 
 // ---------- creation ----------
 
-void test_new_rejects_invalid_frequency(void) {
+void op_test_new_rejects_invalid_frequency(void) {
 
 	for (size_t i = 0; i < NUM_INVALID; i++){
 
@@ -142,7 +152,7 @@ void test_new_rejects_invalid_frequency(void) {
 	}
 }
 
-void test_new_clears_state(void) {
+void op_test_new_clears_state(void) {
 
 	onepole* op = op_new(OP_LOWPASS, CUTOFF, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(op, "op_new failed");
@@ -154,17 +164,17 @@ void test_new_clears_state(void) {
 
 // ---------- frequency response ----------
 
-void test_lowpass_response(void) {
+void op_test_lowpass_response(void) {
 
 	check_response(OP_LOWPASS, 0.0f, 1.0f, (float)sqrt(0.5), 0.0f);
 }
 
-void test_highpass_response(void) {
+void op_test_highpass_response(void) {
 
 	check_response(OP_HIGHPASS, 0.0f, 0.0f, (float)sqrt(0.5), 1.0f);
 }
 
-void test_allpass_response(void) {
+void op_test_allpass_response(void) {
 
 	float gain, phase;
 
@@ -178,13 +188,13 @@ void test_allpass_response(void) {
 	TEST_ASSERT_FLOAT_WITHIN_MESSAGE(PHASE_TOL_DEG, -90.0f, phase, "phase at cutoff");
 }
 
-void test_lowshelf_response(void) {
+void op_test_lowshelf_response(void) {
 
 	check_response(OP_LOWSHELF, SHELF_DB, db_to_gain(SHELF_DB), db_to_gain(SHELF_DB / 2.0f), 1.0f);
 	check_response(OP_LOWSHELF, -SHELF_DB, db_to_gain(-SHELF_DB), db_to_gain(-SHELF_DB / 2.0f), 1.0f);
 }
 
-void test_highshelf_response(void) {
+void op_test_highshelf_response(void) {
 
 	check_response(OP_HIGHSHELF, SHELF_DB, 1.0f, db_to_gain(SHELF_DB / 2.0f), db_to_gain(SHELF_DB));
 	check_response(OP_HIGHSHELF, -SHELF_DB, 1.0f, db_to_gain(-SHELF_DB / 2.0f), db_to_gain(-SHELF_DB));
@@ -192,19 +202,19 @@ void test_highshelf_response(void) {
 
 // ---------- special cases ----------
 
-void test_shelves_flat_at_zero_gain(void) {
+void op_test_shelves_flat_at_zero_gain(void) {
 
 	check_passthrough(OP_LOWSHELF, 0.0f);
 	check_passthrough(OP_HIGHSHELF, 0.0f);
 }
 
-void test_unknown_type_passthrough(void) {
+void op_test_unknown_type_passthrough(void) {
 
 	check_passthrough(-1, 0.0f);
 	check_passthrough(OP_HIGHSHELF + 1, 0.0f);
 }
 
-void test_stable_across_cutoffs(void) {
+void op_test_stable_across_cutoffs(void) {
 
 	const float cutoffs[] = { 20.0f, 1000.0f, 12000.0f, 0.49f * SAMPLE_RATE };
 	const float gains[] = { -SHELF_DB, SHELF_DB };
@@ -224,7 +234,7 @@ void test_stable_across_cutoffs(void) {
 
 // ---------- processing ----------
 
-void test_process_impulse(void) {
+void op_test_process_impulse(void) {
 
 	onepole* op = op_new(OP_LOWPASS, CUTOFF, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(op, "op_new failed");
@@ -248,7 +258,7 @@ void test_process_impulse(void) {
 	op_destroy(op);
 }
 
-void test_process_null_returns_input(void) {
+void op_test_process_null_returns_input(void) {
 
 	TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.5f, op_process(NULL, 0.5f), "null filter should return its input");
 	TEST_ASSERT_EQUAL_FLOAT_MESSAGE(-0.25f, op_process(NULL, -0.25f), "null filter should return its input");
@@ -256,7 +266,7 @@ void test_process_null_returns_input(void) {
 
 // ---------- updating ----------
 
-void test_update_matches_new(void) {
+void op_test_update_matches_new(void) {
 
 	for (int type = OP_LOWPASS; type <= OP_HIGHSHELF; type++){
 
@@ -279,7 +289,7 @@ void test_update_matches_new(void) {
 	}
 }
 
-void test_update_preserves_state(void) {
+void op_test_update_preserves_state(void) {
 
 	onepole* op = op_new(OP_LOWPASS, CUTOFF, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(op, "op_new failed");
@@ -295,7 +305,7 @@ void test_update_preserves_state(void) {
 	op_destroy(op);
 }
 
-void test_update_rejects_invalid_frequency(void) {
+void op_test_update_rejects_invalid_frequency(void) {
 
 	onepole* op = op_new(OP_LOWPASS, CUTOFF, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(op, "op_new failed");

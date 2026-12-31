@@ -27,6 +27,12 @@ ${FLASH}          True    # --variable FLASH:False skips flashing, to rerun what
 DSP Tools Unit Tests Pass On The Seed
     Unity Suite Should Pass    timeout=30s
 
+One-Pole Filter Unit Tests Pass On The Seed
+    Unity Suite Should Pass    timeout=30s
+
+Biquad Filter Unit Tests Pass On The Seed
+    Unity Suite Should Pass    timeout=30s
+
 FX Chain Unit Tests Pass On The Seed
     # every effect processes a second of audio, several times over: allow much longer
     Unity Suite Should Pass    timeout=120s

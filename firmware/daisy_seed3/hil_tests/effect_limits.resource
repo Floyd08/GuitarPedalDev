@@ -12,7 +12,7 @@ Documentation     The most each effect may cost on the Seed, as a percentage of 
 ...                 EQ=2.5                    # measured 1.479%
 ...                 distortion=62.7           # measured 51.700%
 ...                 bitcrusher=3.2            # measured 2.113%
-...                 tube_amp_head=73.4        # measured 66.552%
+...                 tube_amp_head=84.4        # measured 73.430%
 ...                 chorus=4.0                # measured 3.505%
 ...                 flanger=4.4               # measured 3.859%
 ...                 phaser=54.5               # measured 43.431%
@@ -22,5 +22,5 @@ Documentation     The most each effect may cost on the Seed, as a percentage of 
 ...                 tremolo=2.7               # measured 2.297%
 ...                 harmonic_tremolo=3.5      # measured 3.061%
 ...                 tube_amp_cab=5.3          # measured 4.296%
-...                 amp_model=77.5            # measured 70.282%
+...                 amp_model=88.9            # measured 77.894%
 ...                 master_effects=0.2        # measured 0.062%

@@ -20,58 +20,68 @@
 // Long enough for the impulse response of every filter measured here to decay to nothing
 #define IMPULSE_LEN 4096
 
+#ifdef EXTERNAL_TEST_MAIN
+#define setUp		test_biquad_setUp			// on the Seed the harness owns setUp/tearDown,
+#define tearDown	test_biquad_tearDown		// and calls this suite's through these names
+#endif
+
 void setUp(void) {}
 void tearDown(void) {}
 
-void test_new_clears_state(void);
-void test_lowpass_response(void);
-void test_highpass_response(void);
-void test_bandpass_response(void);
-void test_notch_response(void);
-void test_peak_response(void);
-void test_lowshelf_response(void);
-void test_highshelf_response(void);
-void test_allpass_response(void);
-void test_flat_at_zero_gain(void);
-void test_stable_across_settings(void);
-void test_process_impulse(void);
-void test_update_matches_new(void);
-void test_update_preserves_state(void);
-void test_update_null_is_safe(void);
-void test_process_null_returns_input(void);
-void test_unknown_type_passthrough(void);
-void test_new_rejects_invalid_settings(void);
-void test_update_rejects_invalid_settings(void);
-void test_shelves_accept_any_q(void);
+void bq_test_new_clears_state(void);
+void bq_test_lowpass_response(void);
+void bq_test_highpass_response(void);
+void bq_test_bandpass_response(void);
+void bq_test_notch_response(void);
+void bq_test_peak_response(void);
+void bq_test_lowshelf_response(void);
+void bq_test_highshelf_response(void);
+void bq_test_allpass_response(void);
+void bq_test_flat_at_zero_gain(void);
+void bq_test_stable_across_settings(void);
+void bq_test_process_impulse(void);
+void bq_test_update_matches_new(void);
+void bq_test_update_preserves_state(void);
+void bq_test_update_null_is_safe(void);
+void bq_test_process_null_returns_input(void);
+void bq_test_unknown_type_passthrough(void);
+void bq_test_new_rejects_invalid_settings(void);
+void bq_test_update_rejects_invalid_settings(void);
+void bq_test_shelves_accept_any_q(void);
 
-int main(void) {
-
+#ifdef EXTERNAL_TEST_MAIN
+int test_biquad_main(void)            // on the Seed3: called by the harness, which set up plat_alloc
+{
+#else
+int main(void)                          // on desktop
+{
 	if (plat_alloc_init() != 0){
 		return 1;
 	}
+#endif
 
 	UNITY_BEGIN();
 
-	RUN_TEST(test_new_clears_state);
-	RUN_TEST(test_lowpass_response);
-	RUN_TEST(test_highpass_response);
-	RUN_TEST(test_bandpass_response);
-	RUN_TEST(test_notch_response);
-	RUN_TEST(test_peak_response);
-	RUN_TEST(test_lowshelf_response);
-	RUN_TEST(test_highshelf_response);
-	RUN_TEST(test_allpass_response);
-	RUN_TEST(test_flat_at_zero_gain);
-	RUN_TEST(test_stable_across_settings);
-	RUN_TEST(test_process_impulse);
-	RUN_TEST(test_update_matches_new);
-	RUN_TEST(test_update_preserves_state);
-	RUN_TEST(test_update_null_is_safe);
-	RUN_TEST(test_process_null_returns_input);
-	RUN_TEST(test_unknown_type_passthrough);
-	RUN_TEST(test_new_rejects_invalid_settings);
-	RUN_TEST(test_update_rejects_invalid_settings);
-	RUN_TEST(test_shelves_accept_any_q);
+	RUN_TEST(bq_test_new_clears_state);
+	RUN_TEST(bq_test_lowpass_response);
+	RUN_TEST(bq_test_highpass_response);
+	RUN_TEST(bq_test_bandpass_response);
+	RUN_TEST(bq_test_notch_response);
+	RUN_TEST(bq_test_peak_response);
+	RUN_TEST(bq_test_lowshelf_response);
+	RUN_TEST(bq_test_highshelf_response);
+	RUN_TEST(bq_test_allpass_response);
+	RUN_TEST(bq_test_flat_at_zero_gain);
+	RUN_TEST(bq_test_stable_across_settings);
+	RUN_TEST(bq_test_process_impulse);
+	RUN_TEST(bq_test_update_matches_new);
+	RUN_TEST(bq_test_update_preserves_state);
+	RUN_TEST(bq_test_update_null_is_safe);
+	RUN_TEST(bq_test_process_null_returns_input);
+	RUN_TEST(bq_test_unknown_type_passthrough);
+	RUN_TEST(bq_test_new_rejects_invalid_settings);
+	RUN_TEST(bq_test_update_rejects_invalid_settings);
+	RUN_TEST(bq_test_shelves_accept_any_q);
 
 	return UNITY_END();
 }
@@ -189,7 +199,7 @@ static void check_passthrough(biquad* bq) {
 
 // ---------- creation ----------
 
-void test_new_clears_state(void) {
+void bq_test_new_clears_state(void) {
 
 	biquad* bq = bq_new(LOWPASS, CUTOFF, TEST_Q, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(bq, "bq_new failed");
@@ -203,32 +213,32 @@ void test_new_clears_state(void) {
 
 // ---------- frequency response ----------
 
-void test_lowpass_response(void) {
+void bq_test_lowpass_response(void) {
 
 	// The gain at the cutoff is Q itself, so Q = 0.7071 gives the usual -3 dB
 	check_response(LOWPASS, (float)sqrt(0.5), 0.0f, 1.0f, (float)sqrt(0.5), 0.0f);
 	check_response(LOWPASS, TEST_Q, 0.0f, 1.0f, TEST_Q, 0.0f);
 }
 
-void test_highpass_response(void) {
+void bq_test_highpass_response(void) {
 
 	check_response(HIGHPASS, (float)sqrt(0.5), 0.0f, 0.0f, (float)sqrt(0.5), 1.0f);
 	check_response(HIGHPASS, TEST_Q, 0.0f, 0.0f, TEST_Q, 1.0f);
 }
 
-void test_bandpass_response(void) {
+void bq_test_bandpass_response(void) {
 
 	check_response(BANDPASS, TEST_Q, 0.0f, 0.0f, 1.0f, 0.0f);
 	check_band_edges(BANDPASS, TEST_Q, 0.0f, (float)sqrt(0.5));
 }
 
-void test_notch_response(void) {
+void bq_test_notch_response(void) {
 
 	check_response(NOTCH, TEST_Q, 0.0f, 1.0f, 0.0f, 1.0f);
 	check_band_edges(NOTCH, TEST_Q, 0.0f, (float)sqrt(0.5));
 }
 
-void test_peak_response(void) {
+void bq_test_peak_response(void) {
 
 	// At the band edges a peak has half of its gain in dB
 	check_response(PEAK, TEST_Q, TEST_DB, 1.0f, db_to_gain(TEST_DB), 1.0f);
@@ -238,7 +248,7 @@ void test_peak_response(void) {
 	check_band_edges(PEAK, TEST_Q, -TEST_DB, db_to_gain(-TEST_DB / 2.0f));
 }
 
-void test_lowshelf_response(void) {
+void bq_test_lowshelf_response(void) {
 
 	const float gains[] = { TEST_DB, -TEST_DB };
 
@@ -253,7 +263,7 @@ void test_lowshelf_response(void) {
 	}
 }
 
-void test_highshelf_response(void) {
+void bq_test_highshelf_response(void) {
 
 	const float gains[] = { TEST_DB, -TEST_DB };
 
@@ -267,7 +277,7 @@ void test_highshelf_response(void) {
 	}
 }
 
-void test_allpass_response(void) {
+void bq_test_allpass_response(void) {
 
 	float at_lower, at_cutoff, at_upper;
 
@@ -289,7 +299,7 @@ void test_allpass_response(void) {
 
 // ---------- special cases ----------
 
-void test_flat_at_zero_gain(void) {
+void bq_test_flat_at_zero_gain(void) {
 
 	const int types[] = { PEAK, LOWSHELF, HIGHSHELF };
 
@@ -302,7 +312,7 @@ void test_flat_at_zero_gain(void) {
 	}
 }
 
-void test_stable_across_settings(void) {
+void bq_test_stable_across_settings(void) {
 
 	const float cutoffs[] = { 20.0f, 1000.0f, 12000.0f, 0.49f * SAMPLE_RATE };
 	const float qs[] = { 0.5f, 10.0f };
@@ -329,7 +339,7 @@ void test_stable_across_settings(void) {
 
 // ---------- processing ----------
 
-void test_process_impulse(void) {
+void bq_test_process_impulse(void) {
 
 	biquad* bq = bq_new(LOWPASS, CUTOFF, TEST_Q, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(bq, "bq_new failed");
@@ -357,7 +367,7 @@ void test_process_impulse(void) {
 
 // ---------- updating ----------
 
-void test_update_matches_new(void) {
+void bq_test_update_matches_new(void) {
 
 	for (int type = LOWPASS; type <= ALLPASS; type++){
 
@@ -382,7 +392,7 @@ void test_update_matches_new(void) {
 	}
 }
 
-void test_update_preserves_state(void) {
+void bq_test_update_preserves_state(void) {
 
 	biquad* bq = bq_new(LOWPASS, CUTOFF, TEST_Q, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(bq, "bq_new failed");
@@ -400,20 +410,20 @@ void test_update_preserves_state(void) {
 	bq_destroy(bq);
 }
 
-void test_update_null_is_safe(void) {
+void bq_test_update_null_is_safe(void) {
 
 	bq_update(NULL, LOWPASS, CUTOFF, TEST_Q, 0.0f, SAMPLE_RATE);	// passes if it doesn't crash
 }
 
 // ---------- invalid input ----------
 
-void test_process_null_returns_input(void) {
+void bq_test_process_null_returns_input(void) {
 
 	TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0.5f, bq_process(NULL, 0.5f), "null filter should return its input");
 	TEST_ASSERT_EQUAL_FLOAT_MESSAGE(-0.25f, bq_process(NULL, -0.25f), "null filter should return its input");
 }
 
-void test_unknown_type_passthrough(void) {
+void bq_test_unknown_type_passthrough(void) {
 
 	const int types[] = { -1, ALLPASS + 1 };
 
@@ -432,7 +442,7 @@ void test_unknown_type_passthrough(void) {
 	}
 }
 
-void test_new_rejects_invalid_settings(void) {
+void bq_test_new_rejects_invalid_settings(void) {
 
 	for (size_t i = 0; i < NUM_INVALID; i++){
 
@@ -441,7 +451,7 @@ void test_new_rejects_invalid_settings(void) {
 	}
 }
 
-void test_update_rejects_invalid_settings(void) {
+void bq_test_update_rejects_invalid_settings(void) {
 
 	biquad* bq = bq_new(LOWPASS, CUTOFF, TEST_Q, 0.0f, SAMPLE_RATE);
 	TEST_ASSERT_NOT_NULL_MESSAGE(bq, "bq_new failed");
@@ -461,7 +471,7 @@ void test_update_rejects_invalid_settings(void) {
 	bq_destroy(bq);
 }
 
-void test_shelves_accept_any_q(void) {
+void bq_test_shelves_accept_any_q(void) {
 
 	// The shelves don't use Q, so a Q of 0 shouldn't be rejected
 	check_gain(LOWSHELF, 0.0f, TEST_DB, 0.0f, db_to_gain(TEST_DB), "low shelf with Q = 0");

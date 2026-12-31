@@ -20,6 +20,14 @@ extern "C" {
 	int  test_fx_chain_main(void);
 	void test_fx_chain_setUp(void);
 	void test_fx_chain_tearDown(void);
+	// defined in test_one_pole.c
+	int  test_one_pole_main(void);
+	void test_one_pole_setUp(void);
+	void test_one_pole_tearDown(void);
+	// defined in test_biquad.c
+	int  test_biquad_main(void);
+	void test_biquad_setUp(void);
+	void test_biquad_tearDown(void);
 	// defined in effect_profiler.c
 	int effect_profiler_main(void);
 
@@ -86,6 +94,16 @@ int main(void) {
 	suite_setUp = test_dsp_tools_setUp;  
 	suite_tearDown = test_dsp_tools_tearDown;
 	failures += test_dsp_tools_main();
+
+	// one_pole test suite
+	suite_setUp = test_one_pole_setUp;
+	suite_tearDown = test_one_pole_tearDown;
+	failures += test_one_pole_main();
+
+	// biquad test suite
+	suite_setUp = test_biquad_setUp;
+	suite_tearDown = test_biquad_tearDown;
+	failures += test_biquad_main();
 
 	// fx_chain test suite
 	suite_setUp = test_fx_chain_setUp;
