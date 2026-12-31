@@ -38,6 +38,6 @@ onepole* op_update(onepole* filter, int filter_type, float frequency, float dbGa
 float op_process(onepole* op, float input);
 void op_destroy(onepole* op);
 void op_print_info(onepole* op);
-void op_load_coefficients(onepole* op, int filter_type, double A, double K);
+void op_load_coefficients(onepole* op, int filter_type, float A, float K);
 
 #endif

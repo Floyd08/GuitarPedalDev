@@ -24,8 +24,8 @@ onepole* op_new(int filter_type, float frequency, float dbGain, int sample_rate)
 
     // Helper variables (computed in float; K blows up near Nyquist)
     
-    float A = powf(10.0, dbGain / 40.0);                 // sqrt of linear gain
-    float K = tanf(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
+    float A = powf(10.0f, dbGain / 40.0f);                 // sqrt of linear gain
+    float K = tanf((float)M_PI * frequency / sample_rate);      // pre-warped bilinear constant
 
     op_load_coefficients(tmp, filter_type, A, K);
 
@@ -46,8 +46,8 @@ onepole* op_update(onepole* filter, int filter_type, float frequency, float dbGa
 
     // Helper variables (computed in double; K blows up near Nyquist)
     
-    float A = powf(10.0, dbGain / 40.0);                 // sqrt of linear gain
-    float K = tanf(M_PI * frequency / sample_rate);      // pre-warped bilinear constant
+    float A = powf(10.0f, dbGain / 40.0f);                 // sqrt of linear gain
+    float K = tanf((float)M_PI * frequency / sample_rate);      // pre-warped bilinear constant
 
     op_load_coefficients(tmp, filter_type, A, K);
 
@@ -61,6 +61,7 @@ float op_process(onepole* op, float input) {
 
     if(op == NULL) {
         fprintf(stderr, "one pole filter pointer was null\n");
+        return input;
     }
 
     float output = (op->b0 * input) +
@@ -90,52 +91,52 @@ void op_print_info(onepole* op){
 // Coefficients come from bilinear-transforming an analog prototype with
 // s' = s/wc  ->  (1/K) * (1 - z^-1) / (1 + z^-1),  K = tan(wc/2).
 // All coefficients are returned already normalized by a0.
-void op_load_coefficients(onepole* op, int filter_type, double A, double K){
+void op_load_coefficients(onepole* op, int filter_type, float A, float K) {
     float a0;
 
     switch (filter_type){
     case OP_LOWPASS:                    // H(s') = 1 / (s' + 1)
-        a0 = 1.0 + K;
+        a0 = 1.0f + K;
         op->b0 = K / a0;
         op->b1 = K / a0;
-        op->a1 = (K - 1.0) / a0;
+        op->a1 = (K - 1.0f) / a0;
         op->type = "LOWPASS (1st order)";
         break;
 
     case OP_HIGHPASS:                   // H(s') = s' / (s' + 1)
-        a0 = 1.0 + K;
-        op->b0 =  1.0 / a0;
-        op->b1 = -1.0 / a0;
-        op->a1 = (K - 1.0) / a0;
+        a0 = 1.0f + K;
+        op->b0 =  1.0f / a0;
+        op->b1 = -1.0f / a0;
+        op->a1 = (K - 1.0f) / a0;
         op->type = "HIGHPASS (1st order)";
         break;
 
     case OP_ALLPASS:                    // H(s') = (1 - s') / (1 + s')
-        a0 = 1.0 + K;
-        op->b0 = (K - 1.0) / a0;
-        op->b1 = 1.0;
-        op->a1 = (K - 1.0) / a0;
+        a0 = 1.0f + K;
+        op->b0 = (K - 1.0f) / a0;
+        op->b1 = 1.0f;
+        op->a1 = (K - 1.0f) / a0;
         op->type = "ALLPASS (1st order)";
         break;
 
     case OP_LOWSHELF:                   // H(s') = (s' + A) / (s' + 1/A)
-        a0 = 1.0 + K / A;               // DC gain = A^2, HF gain = 1
-        op->b0 = (1.0 + A * K) / a0;
-        op->b1 = (A * K - 1.0) / a0;
-        op->a1 = (K / A - 1.0) / a0;
+        a0 = 1.0f + K / A;               // DC gain = A^2, HF gain = 1
+        op->b0 = (1.0f + A * K) / a0;
+        op->b1 = (A * K - 1.0f) / a0;
+        op->a1 = (K / A - 1.0f) / a0;
         op->type = "LOWSHELF (1st order)";
         break;
 
     case OP_HIGHSHELF:                  // H(s') = A^2 (s' + 1/A) / (s' + A)
-        a0 = 1.0 + A * K;               // DC gain = 1, HF gain = A^2
+        a0 = 1.0f + A * K;               // DC gain = 1, HF gain = A^2
         op->b0 = (A * A + A * K) / a0;
         op->b1 = (A * K - A * A) / a0;
-        op->a1 = (A * K - 1.0) / a0;
+        op->a1 = (A * K - 1.0f) / a0;
         op->type = "HIGHSHELF (1st order)";
         break;
 
     default:
-        op->b0 = 1.0; op->b1 = 0.0; op->a1 = 0.0;   // pass-through
+        op->b0 = 1.0f; op->b1 = 0.0f; op->a1 = 0.0f;   // pass-through
         op->type = "UNKNOWN";
         break;
     }

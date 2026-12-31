@@ -161,6 +161,11 @@ target_sources(test_fx_chain PRIVATE src/tests/test_fx_chain.c)
 target_link_libraries(test_fx_chain PRIVATE unity::framework fx_core)
 target_compile_options(test_fx_chain PRIVATE -Wall -Wextra)
 
+add_executable(test_one_pole)
+target_sources(test_one_pole PRIVATE src/tests/test_one_pole.c)
+target_link_libraries(test_one_pole PRIVATE unity::framework dsp_lib)
+target_compile_options(test_one_pole PRIVATE -Wall -Wextra)
+
 if(BUILD_HOST_APP)
 
 	add_executable(pedal_processor)
@@ -177,6 +182,7 @@ if(BUILD_HOST_APP)
 endif()
 
 add_test(NAME test_dsp_tools COMMAND test_dsp_tools)
+add_test(NAME test_one_pole COMMAND test_one_pole)
 add_test(NAME test_amp_model COMMAND test_amp_model)
 add_test(NAME render_gain_effect COMMAND render ${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/test_signals/test_sine_647Hz_-8dBFS_32bit.wav 
 				${CMAKE_CURRENT_BINARY_DIR}/gain_effect_test.wav distortion)
